@@ -1,0 +1,42 @@
+{
+  "name": "@alrigroup/opendocs-compiler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ALRI OpenDocs compiler — compiles README.md/DOCS.md/docs into alri-opendocs.arod",
+  "author": "ALRI Development <dev@alrigroup.com>",
+  "license": "ARGLP",
+  "bin": {
+    "opendocs-compiler": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/",
+    "schema/"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "node --watch --experimental-strip-types src/cli.ts",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint:schema": "node -e \"JSON.parse(require('node:fs').readFileSync('schema/arod.schema.json','utf8'));JSON.parse(require('node:fs').readFileSync('schema/divisions.json','utf8'));console.log('schema ok')\""
+  },
+  "dependencies": {
+    "mdast-util-to-string": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^22.13.4",
+    "ajv": "^8.17.1",
+    "typescript": "~5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

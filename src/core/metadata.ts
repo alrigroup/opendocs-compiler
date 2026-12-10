@@ -1,0 +1,270 @@
+/*
+ * Copyright (c) 2026 ALRIGROUP and its affiliates.
+ * Engineered and maintained by ALRI Development.
+ *
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
+ */
+
+import { readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { CompilerError } from './errors.js';
+import { fileExists, readTextFile } from './fsx.js';
+import { gitDefaultBranch, gitLatestTag, gitLastCommitDate, gitRemoteRepo, gitCurrentRef } from './git.js';
+import { loadDivisionRegistry, resolveDivision } from './divisions.js';
+import type { LicenseId, ProjectStatus } from './types.js';
+
+const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const LICENSES: LicenseId[] = ['ARGNL', 'ARGLP', 'ARGLFU', 'ARGLR'];
+const STATUSES: ProjectStatus[] = ['stable', 'beta', 'alpha', 'rc', 'deprecated'];
+
+export interface Ownership {
+  division: string;
+  team: string;
+  license: LicenseId;
+}
+
+export interface ProjectIdentity {
+  owner: string;
+  name: string;
+}
+
+const OWNERSHIP_PATTERN =
+  /\*\*Division:\*\*\s*(?<division>[^|\n]+?)\s*\|\s*\*\*(?:Maintainer Team|Team):\*\*\s*(?<team>[^|\n]+?)\s*\|\s*\*\*License:\*\*\s*(?<license>[A-Za-z0-9_-]+)/;
+
+const TAGS_PATTERN = /^>\s*\*\*Tags:\*\*\s*(?<tags>.+)$/m;
+
+/** Extracts the mandatory ownership header from README.md. Fails closed. */
+export function parseOwnership(readme: string): Ownership {
+  const match = OWNERSHIP_PATTERN.exec(readme);
+  if (!match?.groups) {
+    throw new CompilerError(
+      'E_OWNERSHIP_MISSING',
+      'README.md is missing the mandatory ownership header.',
+      'Add: > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP',
+    );
+  }
+
+  const divisionRecord = resolveDivision(match.groups.division, loadDivisionRegistry());
+  if (!divisionRecord) {
+    throw new CompilerError(
+      'E_DIVISION_UNKNOWN',
+      `Division "${match.groups.division.trim()}" is not in the canonical registry.`,
+      'Allowed divisions are listed in schema/divisions.json (opendocs-compiler).',
+    );
+  }
+
+  const team = match.groups.team.trim();
+  if (team.length === 0 || team.length > 80) {
+    throw new CompilerError('E_TEAM_INVALID', 'Maintainer Team must be between 1 and 80 characters.');
+  }
+
+  const license = match.groups.license.trim().toUpperCase() as LicenseId;
+  if (!LICENSES.includes(license)) {
+    throw new CompilerError(
+      'E_LICENSE_INVALID',
+      `License "${match.groups.license}" is not an approved ARGL license.`,
+      `Allowed: ${LICENSES.join(', ')}`,
+    );
+  }
+
+  return { division: divisionRecord.name, team, license };
+}
+
+/** Extracts the first H1 as the project title. */
+export function parseTitle(readme: string, fallback: string): string {
+  const match = /^#\s+(?<title>.+)$/m.exec(readme);
+  const raw = match?.groups?.title ?? fallback;
+  return stripInlineMarkdown(raw).slice(0, 120);
+}
+
+/** First human paragraph after the title, excluding badges, images and ownership blocks. */
+export function parseDescription(readme: string): string | undefined {
+  const lines = readme.split(/\r?\n/);
+  let started = false;
+  const collected: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!started) {
+      if (trimmed.startsWith('# ')) {
+        started = true;
+      }
+      continue;
+    }
+    if (trimmed.length === 0 || /^#{1,6}\s/.test(trimmed)) {
+      if (collected.length > 0) break;
+      continue;
+    }
+    if (
+      trimmed.startsWith('>') ||
+      trimmed.startsWith('<') ||
+      trimmed.startsWith('![') ||
+      trimmed.startsWith('[![') ||
+      trimmed.startsWith('---') ||
+      /^\|/.test(trimmed)
+    ) {
+      if (collected.length > 0) break;
+      continue;
+    }
+    collected.push(trimmed);
+  }
+
+  if (collected.length === 0) return undefined;
+  const text = stripInlineMarkdown(collected.join(' ')).replace(/\s+/g, ' ').trim();
+  if (text.length === 0) return undefined;
+  return text.slice(0, 280);
+}
+
+export function parseTags(readme: string): string[] | undefined {
+  const match = TAGS_PATTERN.exec(readme);
+  if (!match?.groups) return undefined;
+  return parseTagList(match.groups.tags);
+}
+
+/** Normalizes a free-form comma list into schema-compliant tags. */
+export function parseTagList(raw: string): string[] {
+  const tags = raw
+    .split(',')
+    .map((tag) =>
+      tag
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32),
+    )
+    .filter((tag) => tag.length > 0);
+
+  return Array.from(new Set(tags)).slice(0, 20);
+}
+
+/** Strips inline Markdown emphasis, code ticks and link syntax. */
+export function stripInlineMarkdown(value: string): string {
+  return value
+    .replace(/!\[(?<alt>[^\]]*)\]\([^)]*\)/g, '$<alt>')
+    .replace(/\[(?<label>[^\]]*)\]\([^)]*\)/g, '$<label>')
+    .replace(/`{1,3}(?<code>[^`]*)`{1,3}/g, '$<code>')
+    .replace(/\*\*(?<bold>[^*]+)\*\*/g, '$<bold>')
+    .replace(/__(?<bold>[^_]+)__/g, '$<bold>')
+    .replace(/(?<!\w)\*(?<italic>[^*]+)\*(?!\w)/g, '$<italic>')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
+export function normalizeStatus(value: string | undefined): ProjectStatus {
+  if (!value) return 'stable';
+  const status = value.trim().toLowerCase() as ProjectStatus;
+  if (!STATUSES.includes(status)) {
+    throw new CompilerError('E_STATUS_INVALID', `Status "${value}" is invalid. Allowed: ${STATUSES.join(', ')}`);
+  }
+  return status;
+}
+
+/** Resolves project version with a documented precedence chain. */
+export function detectVersion(root: string, explicit?: string): string {
+  const candidates: Array<{ source: string; value: string | null | undefined }> = [
+    { source: 'flag --version', value: explicit },
+    { source: 'package.json', value: readPackageVersion(root) },
+    { source: '*.arappmanifest', value: readManifestVersion(root) },
+    { source: 'git tag', value: gitLatestTag(root) },
+  ];
+
+  for (const candidate of candidates) {
+    if (!candidate.value) continue;
+    const normalized = candidate.value.trim().replace(/^v/i, '');
+    if (SEMVER.test(normalized)) return normalized;
+    if (candidate.source === 'flag --version') {
+      throw new CompilerError('E_VERSION_INVALID', `Version "${candidate.value}" is not strict SemVer.`);
+    }
+  }
+  return '0.0.0';
+}
+
+/** Resolves updated_at deterministically for CI builds. */
+export function resolveUpdatedAt(root: string, explicit?: string, previous?: string): string {
+  if (explicit) return toIsoInstant(explicit, 'flag --updated-at');
+
+  const epoch = process.env.SOURCE_DATE_EPOCH;
+  if (epoch && /^\d+$/.test(epoch)) {
+    return new Date(Number.parseInt(epoch, 10) * 1000).toISOString();
+  }
+
+  const commitDate = gitLastCommitDate(root);
+  if (commitDate) return toIsoInstant(commitDate, 'git commit date');
+
+  if (previous) return previous;
+  return new Date().toISOString();
+}
+
+function toIsoInstant(value: string, source: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new CompilerError('E_TIMESTAMP_INVALID', `Invalid timestamp from ${source}: ${value}`);
+  }
+  return date.toISOString();
+}
+
+function readPackageVersion(root: string): string | null {
+  const path = join(root, 'package.json');
+  if (!fileExists(path)) return null;
+  try {
+    const parsed = JSON.parse(readTextFile(path)) as { version?: unknown };
+    return typeof parsed.version === 'string' ? parsed.version : null;
+  } catch {
+    return null;
+  }
+}
+
+function readManifestVersion(root: string): string | null {
+  let entries: string[];
+  try {
+    entries = readdirSync(root).filter((name) => name.endsWith('.arappmanifest')).sort();
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    try {
+      const parsed = JSON.parse(readTextFile(join(root, entry))) as { version?: unknown };
+      if (typeof parsed.version === 'string' && parsed.version.length > 0) return parsed.version;
+    } catch {
+      // ignore malformed manifests; version resolution is best-effort
+    }
+  }
+  return null;
+}
+
+/** Resolves `owner/name` used to build GitHub blob/raw URLs. */
+export function detectRepoIdentity(root: string, explicitName?: string): ProjectIdentity {
+  const fromEnv = process.env.GITHUB_REPOSITORY;
+  if (fromEnv && /^[^/]+\/[^/]+$/.test(fromEnv)) {
+    const [owner, name] = fromEnv.split('/');
+    return { owner, name: explicitName ?? name };
+  }
+
+  const remote = gitRemoteRepo(root);
+  if (remote) return { owner: remote.owner, name: explicitName ?? remote.name };
+
+  return { owner: 'alrigroup', name: explicitName ?? sanitizeRepoName(basename(root)) };
+}
+
+/** Resolves the git ref baked into generated GitHub URLs (SHA preferred). */
+export function detectRef(root: string, explicit?: string): string {
+  if (explicit) return explicit;
+  if (process.env.OPENDOCS_REF) return process.env.OPENDOCS_REF;
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  return gitDefaultBranch(root) ?? 'main';
+}
+
+/** Full commit SHA when available, otherwise null. */
+export function detectCommitSha(root: string): string | null {
+  return process.env.GITHUB_SHA ?? gitCurrentRef(root);
+}
+
+export function sanitizeRepoName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+}

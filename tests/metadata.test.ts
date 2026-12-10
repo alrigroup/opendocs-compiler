@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2026 ALRIGROUP and its affiliates.
+ * Engineered and maintained by ALRI Development.
+ *
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
+ */
+
+import { describe, expect, it } from 'vitest';
+import { CompilerError } from '../src/core/errors.js';
+import {
+  detectVersion,
+  parseDescription,
+  parseOwnership,
+  parseTagList,
+  parseTitle,
+} from '../src/core/metadata.js';
+import { resolve } from 'node:path';
+
+const FIXTURE = resolve(import.meta.dirname, 'fixtures/repo');
+
+describe('ownership header', () => {
+  it('parses the canonical header', () => {
+    const readme = '# Title\n\n> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP\n';
+    expect(parseOwnership(readme)).toEqual({
+      division: 'ALRI Development',
+      team: 'Core Infrastructure',
+      license: 'ARGLP',
+    });
+  });
+
+  it('normalizes case-insensitive division names to the canonical spelling', () => {
+    const readme = '> **Division:** alri games | **Maintainer Team:** Gameplay | **License:** ARGNL';
+    expect(parseOwnership(readme).division).toBe('ALRI Games');
+  });
+
+  it('fails closed when the header is missing', () => {
+    expect(() => parseOwnership('# Title\n\nNo ownership here.')).toThrowError(CompilerError);
+    try {
+      parseOwnership('# Title');
+    } catch (error) {
+      expect((error as CompilerError).code).toBe('E_OWNERSHIP_MISSING');
+    }
+  });
+
+  it('rejects divisions outside the canonical registry', () => {
+    const readme = '> **Division:** ALRI Developmnet | **Maintainer Team:** Core | **License:** ARGLP';
+    try {
+      parseOwnership(readme);
+      throw new Error('expected failure');
+    } catch (error) {
+      expect((error as CompilerError).code).toBe('E_DIVISION_UNKNOWN');
+    }
+  });
+
+  it('rejects licenses outside the ARGL family', () => {
+    const readme = '> **Division:** ALRI Development | **Maintainer Team:** Core | **License:** MIT';
+    try {
+      parseOwnership(readme);
+      throw new Error('expected failure');
+    } catch (error) {
+      expect((error as CompilerError).code).toBe('E_LICENSE_INVALID');
+    }
+  });
+});
+
+describe('readme extraction', () => {
+  const readme = [
+    '# ALRI Example SDK',
+    '',
+    '> **Division:** ALRI Development | **Maintainer Team:** Core | **License:** ARGLP',
+    '',
+    'The **Example** SDK exposes a `zero-copy` surface for [ALRIOS](https://github.com/alrigroup/alrios).',
+    '',
+    '## Next',
+  ].join('\n');
+
+  it('extracts the title', () => {
+    expect(parseTitle(readme, 'fallback')).toBe('ALRI Example SDK');
+  });
+
+  it('extracts and flattens the description', () => {
+    expect(parseDescription(readme)).toBe(
+      'The Example SDK exposes a zero-copy surface for ALRIOS.',
+    );
+  });
+
+  it('parses a comma separated tag list', () => {
+    expect(parseTagList('SDK, IPC, C11,  zero-copy ')).toEqual(['sdk', 'ipc', 'c11', 'zero-copy']);
+  });
+
+  it('reads the version from package.json', () => {
+    expect(detectVersion(FIXTURE)).toBe('1.2.0');
+  });
+
+  it('accepts a semver override and rejects garbage', () => {
+    expect(detectVersion(FIXTURE, 'v2.0.0-rc.1')).toBe('2.0.0-rc.1');
+    expect(() => detectVersion(FIXTURE, 'not-a-version')).toThrowError(CompilerError);
+  });
+});

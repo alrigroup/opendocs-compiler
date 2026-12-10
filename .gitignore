@@ -1,0 +1,30 @@
+# Node dependencies & caches
+node_modules/
+.npm
+.pnpm-store
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Test artifacts
+coverage/
+.vitest/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Editor & OS artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json

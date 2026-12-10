@@ -1,0 +1,44 @@
+ARGLP - ALRI GROUP LICENSE PERMISSIVE
+Version 2 – 2026
+
+
+1. Definitions
+"The Work": Refers to the original software, source code, scripts, or documentation provided by ALRI Group.
+
+"Modification": Refers to any alteration, transformation, or derivative work based on the original source code.
+
+"Licensor": ALRI Group (@ALRI GROUP).
+
+2. Usage and Distribution
+The Work may be freely used, distributed, and incorporated into commercial and enterprise projects at no cost.
+
+Commercial use is permitted, including use within proprietary products, internal company tools, SaaS platforms, and client deliverables, provided the restrictions in Section 4 are respected.
+
+For verbatim distribution (sharing the original files without changes), attribution is optional but encouraged.
+
+3. Rules for Modifications
+If you modify, adapt, or build upon The Work, the following conditions are mandatory:
+
+Source Attribution: You must include a clear notice stating that your project is a "Modification based on the original work developed by @ALRI GROUP". You do not need to list ALRI Group as the primary author, only as the original source.
+
+Share-Alike: Any modified version must be distributed under this exact same license (ARGLP). You may not change the license terms for derivative works.
+
+Identity Differentiation: The modified project must use a name that is clearly different from the original Work to prevent brand confusion.
+
+4. Commercial Use and Restrictions
+Permitted Commercial Use: You may use The Work in commercial products, enterprise applications, SaaS platforms, client projects, and internal business tools without restriction.
+
+Prohibition of Resale: It is strictly forbidden to sell, rent, sublicense, or distribute The Work (or its modifications) as a standalone product, library, or competing offering without express written authorization from ALRI Group.
+
+In summary: You may freely use The Work to build commercial products and services, but you may not sell The Work itself.
+
+5. Disclaimer of Liability (No Warranty)
+THE WORK IS PROVIDED "AS IS". ALRI Group shall not be held liable for any damages, data loss, technical failures, or legal issues arising from the use or misuse of the original project or its modifications. Use at your own risk.
+
+6. Trademark Protection
+This license does not grant permission to use the trade names, logos, or product names of ALRI Group for marketing or promotional purposes, except for the mandatory attribution required in Section 3.
+
+https://alrigroup.com
+https://github.com/alrigroup/licenses
+Created by AlexsanderAlRi
+Copyright © 2020-2026 ALRI Group. All rights reserved.

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Canonical division registry for the ALRI GROUP OpenDocs portal. Adding a division requires a reviewed change to this file.",
+  "divisions": [
+    {
+      "id": "alri-group",
+      "name": "ALRI GROUP",
+      "kind": "holding",
+      "description": "Holding company and group-wide initiatives."
+    },
+    {
+      "id": "alri-development",
+      "name": "ALRI Development",
+      "kind": "engineering",
+      "description": "Software engineering, systems and platform division."
+    },
+    {
+      "id": "alri-games",
+      "name": "ALRI Games",
+      "kind": "product",
+      "description": "Game development and interactive entertainment division."
+    },
+    {
+      "id": "alri-security",
+      "name": "ALRI Security",
+      "kind": "engineering",
+      "description": "Cybersecurity, offensive research and defensive engineering division."
+    },
+    {
+      "id": "alri-studio",
+      "name": "ALRI Studio",
+      "kind": "product",
+      "description": "Design, brand and creative production division."
+    }
+  ]
+}

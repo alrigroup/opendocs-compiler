@@ -1,0 +1,110 @@
+# Reusable workflow: compile the OpenDocs manifest for a consumer repository.
+#
+# Usage in a consumer repository:
+#
+#   jobs:
+#     compile:
+#       uses: alrigroup/opendocs-compiler/.github/workflows/compile.yml@v1
+#       permissions:
+#         contents: write
+#
+name: OpenDocs Compiler
+
+on:
+  workflow_call:
+    inputs:
+      manifest-path:
+        description: Manifest path relative to the repository root.
+        type: string
+        default: alri-opendocs.arod
+      commit:
+        description: Commit the compiled manifest back to the branch.
+        type: boolean
+        default: true
+      node-version:
+        description: Node.js version used to build and run the compiler.
+        type: string
+        default: "20"
+    outputs:
+      sha256:
+        description: SHA-256 of the compiled manifest.
+        value: ${{ jobs.compile.outputs.sha256 }}
+      changed:
+        description: "true when the working tree manifest differs from the committed one."
+        value: ${{ jobs.compile.outputs.changed }}
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile alri-opendocs.arod
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha256: ${{ steps.compile.outputs.sha256 }}
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Checkout compiler
+        uses: actions/checkout@v4
+        with:
+          repository: alrigroup/opendocs-compiler
+          ref: v1
+          path: .opendocs-compiler
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: .opendocs-compiler/package-lock.json
+
+      - name: Build compiler
+        working-directory: .opendocs-compiler
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Compile manifest
+        id: compile
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest-path }}
+        run: |
+          set -euo pipefail
+          node .opendocs-compiler/dist/cli.js compile . --out "$MANIFEST_PATH" \
+            | tee /tmp/opendocs-compile.log
+          SHA="$(node .opendocs-compiler/dist/cli.js hash "$MANIFEST_PATH")"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Manifest SHA-256: $SHA"
+
+      - name: Detect changes
+        id: diff
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest-path }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- "$MANIFEST_PATH"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit manifest
+        if: ${{ inputs.commit && steps.diff.outputs.changed == 'true' && github.event_name == 'push' }}
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest-path }}
+        run: |
+          set -euo pipefail
+          git config user.name "ALRI Group CI"
+          git config user.email "263267091+alexsanderalri@users.noreply.github.com"
+          git add -- "$MANIFEST_PATH"
+          git commit -m "chore(docs): compile alri-opendocs.arod [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
