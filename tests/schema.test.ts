@@ -19,7 +19,7 @@ const schemaValidator = ajv.compile(schema);
 
 function validDocument(): ArodDocument {
   return {
-    schema_version: '1.0.0',
+    schema_version: '1.1.0',
     metadata: {
       repository: 'alri-example-sdk',
       title: 'ALRI Example SDK',

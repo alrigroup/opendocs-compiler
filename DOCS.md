@@ -46,14 +46,14 @@ The compiler is **not** a runtime dependency of the portal. It runs in GitHub Ac
 
 ---
 
-## 3. Manifest Contract (`schema_version: "1.0.0"`)
+## 3. Manifest Contract (`schema_version: "1.1.0"`)
 
 The normative contract is `schema/arod.schema.json` (JSON Schema 2020-12). The TypeScript mirror
 lives in `src/core/types.ts`.
 
 ```jsonc
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "metadata": {
     "repository": "alri-example-sdk",
     "title": "ALRI Example SDK",
@@ -64,9 +64,18 @@ lives in `src/core/types.ts`.
     "status": "stable",
     "updated_at": "2026-12-10T12:00:00.000Z",
     "tags": ["sdk", "ipc"],
-    "description": "Optional one-line description."
+    "description": "Optional one-line description.",
+    "lead": "alexsanderalri"
   },
   "executive_summary": "Cover-page summary.",
+  "source": {
+    "docs_ref": "<40-hex commit that last touched the docs>",
+    "docs_updated_at": "2026-12-10T18:07:09.000Z",
+    "ownership": {
+      "path": "alri-responsibility.arord",
+      "sha256": "<64-hex digest of the record>"
+    }
+  },
   "chapters": [
     {
       "id": "architecture",
@@ -109,15 +118,26 @@ lives in `src/core/types.ts`.
 
 ### 4.1 Ownership (mandatory)
 
-```markdown
-> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP
-```
+Canonical source: `alri-responsibility.arord` at the repository root. Format, grammar and field
+table live in [docs/arord-spec.md](docs/arord-spec.md); this section only covers resolution.
 
-- `Division` must resolve to an entry of `schema/divisions.json` (case-insensitive, normalized to
-  the canonical spelling).
-- `License` must be one of `ARGNL`, `ARGLP`, `ARGLFU`, `ARGLR`.
-- Missing header → `E_OWNERSHIP_MISSING`. Unknown division → `E_DIVISION_UNKNOWN`.
-- The header line is removed before Markdown parsing so it never becomes a callout.
+- `division` must resolve against `schema/divisions.json` (case-insensitive, normalized to the
+  canonical spelling).
+- `company` must equal `asset_owner` in `schema/divisions.json` (`ALRI Group`) — the legal entity,
+  not a division.
+- `license` must be one of `ARGNL`, `ARGLP`, `ARGLFU`, `ARGLR`.
+- `lead` must be a GitHub handle and must also appear in `maintainers`.
+- Missing record → falls back to the legacy README header with a deprecation warning; missing both
+  → `E_OWNERSHIP_MISSING`.
+- Unknown field, duplicated field, unknown division or unknown license → `E_ARORD_*` with the
+  offending line number.
+
+The compiler emits the resolved identity into the manifest (`metadata.team`, `metadata.lead`) and
+binds the record by digest (`source.ownership.sha256`). The legacy header line, when present, is
+removed before Markdown parsing so it never becomes a callout.
+
+`ownership write` regenerates the two derived artifacts — the single-line header in `README.md`
+and `CODEOWNERS` — and is idempotent. `ownership write --check` exits `5` when either is stale.
 
 ### 4.2 Version precedence
 
@@ -131,11 +151,16 @@ lives in `src/core/types.ts`.
 
 1. `--updated-at`
 2. `SOURCE_DATE_EPOCH`
-3. `git log -1 --format=%cI`
-4. previous manifest value
-5. current time
+3. `git log -1 --format=%cI -- README.md DOCS.md AGENTS.md docs` (documentation-scoped)
+4. `git log -1 --format=%cI` (repository head)
+5. previous manifest value
+6. current time
 
-CI therefore produces byte-identical manifests for the same commit.
+`updated_at` is documentation-scoped on purpose: a code-only commit leaves the manifest digest
+untouched, so `--check` fails only when the documentation actually changed. The same commit feeds
+`source.docs_ref` and `source.docs_updated_at`.
+
+CI therefore produces byte-identical manifests for the same documentation state.
 
 ### 4.4 Executive summary precedence
 
@@ -190,9 +215,7 @@ opendocs-compiler divisions
 | `--status <status>` | `stable`, `beta`, `alpha`, `rc`, `deprecated`. |
 | `--updated-at <iso>` | Overrides `updated_at`. |
 | `--repository <slug>` | Overrides the repository slug. |
-| `--division <name>` | Overrides the division when the README header is absent. |
-| `--team <name>` | Overrides the maintainer team when the README header is absent. |
-| `--license <id>` | Overrides the license when the README header is absent. |
+| `--ownership <file>` | Reads ownership from an explicit `alri-responsibility.arord` (demo/monorepo). |
 | `--tags <a,b>` | Overrides tags. |
 | `--summary <text>` | Overrides the executive summary. |
 | `--check` | Fails when the committed manifest is stale. |
@@ -241,8 +264,8 @@ stored in a private repository to be called from a public repository. Keeping
 | No secrets | The compiler needs no token and runs with the default `GITHUB_TOKEN`. |
 | Deterministic diff | Generated manifest is the only write; CI commits nothing else. |
 
-**Known limitation (schema 1.0.0):** inline links in paragraphs are flattened to their label. A
-future `schema 1.1.0` will introduce inline runs (`text` / `code` / `link`) so the portal can render
+**Known limitation (schema 1.1.0):** inline links in paragraphs are flattened to their label. A
+future `schema 1.2.0` will introduce inline runs (`text` / `code` / `link`) so the portal can render
 links without accepting raw HTML. This is intentional: the current block model keeps the renderer
 trivially safe.
 
@@ -255,13 +278,15 @@ trivially safe.
 | `tests/metadata.test.ts` | Ownership parsing, normalization, fail-closed paths, version precedence. |
 | `tests/markdown.test.ts` | Chapter/section mapping, blocks, callouts, images, `source_ref`, API endpoints, XSS and host-allowlist invariants. |
 | `tests/schema.test.ts` | Strict validator plus AJV cross-check against the JSON Schema contract. |
-| `tests/compile.test.ts` | End-to-end compilation, determinism, hash stability, pinned refs, failure paths. |
+| `tests/compile.test.ts` | End-to-end compilation, determinism, hash stability, pinned refs, provenance binding, failure paths. |
+| `tests/arord.test.ts` | `.arord` grammar: magic, unknown field suggestions, duplicates, required fields, handles, lists. |
+| `tests/ownership.test.ts` | Resolution precedence, digest binding, README header generation, `CODEOWNERS`, idempotency. |
 
 ---
 
 ## 11. Roadmap
 
-1. `schema 1.1.0`: inline text runs (links, emphasis) with a strict discriminated union.
+1. `schema 1.2.0`: inline text runs (links, emphasis) with a strict discriminated union.
 2. Incremental compilation cache keyed by file digest.
 3. `--watch` mode for local authoring.
 4. Manifest diff summary in pull requests (`opendocs-compiler diff`).

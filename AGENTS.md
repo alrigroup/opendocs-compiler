@@ -43,6 +43,10 @@ CI gate: `npm run check` + `npm test` + `npm run build` + `npm run lint:schema`.
 
 - ❌ NEVER commit `node_modules/`, `dist/`, coverage output, `.env`, logs or editor state.
 - ❌ NEVER edit a generated `alri-opendocs.arod` by hand. Fix the source and recompile.
+- ❌ NEVER edit the generated ownership line in `README.md` or the generated `CODEOWNERS` by hand.
+  Change `alri-responsibility.arord`, then run `opendocs-compiler ownership write`.
+- ❌ NEVER bypass the `.arord` parser: no ad-hoc regex ownership parsing, no silent fallback for an
+  unknown field. Unknown keys must fail with the line number.
 - ❌ NEVER allow raw HTML into the manifest. `html` mdast nodes are dropped, not sanitized.
 - ❌ NEVER introduce `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function` or equivalent on the consumer side; this repository must not normalize unsafe content.
 - ❌ NEVER broaden the image allowlist (`raw.githubusercontent.com`, `cdn.alrigroup.com`) or permit non-HTTPS URLs.

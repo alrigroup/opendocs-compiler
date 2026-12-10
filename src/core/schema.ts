@@ -6,6 +6,7 @@
  */
 
 import { loadDivisionRegistry, resolveDivision } from './divisions.js';
+import { AR_OD_SCHEMA_VERSION } from './types.js';
 import type { Block, DivisionRegistry, ValidationIssue, ValidationResult } from './types.js';
 
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -20,7 +21,12 @@ const STATUSES = ['stable', 'beta', 'alpha', 'rc', 'deprecated'];
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const CALLOUTS = ['note', 'tip', 'warning', 'caution'];
 
-const ROOT_KEYS = new Set(['schema_version', 'metadata', 'executive_summary', 'chapters']);
+const ROOT_KEYS = new Set(['schema_version', 'metadata', 'executive_summary', 'chapters', 'source']);
+const SOURCE_KEYS = new Set(['docs_ref', 'docs_updated_at', 'ownership']);
+const OWNERSHIP_KEYS = new Set(['path', 'sha256']);
+const HANDLE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+const COMMIT = /^[a-f0-9]{40}$/;
+const HEX64 = /^[a-f0-9]{64}$/;
 const METADATA_KEYS = new Set([
   'repository',
   'title',
@@ -32,6 +38,7 @@ const METADATA_KEYS = new Set([
   'updated_at',
   'tags',
   'description',
+  'lead',
 ]);
 const CHAPTER_KEYS = new Set(['id', 'order', 'title', 'category', 'sections']);
 const SECTION_KEYS = new Set(['id', 'order', 'title', 'blocks']);
@@ -56,13 +63,14 @@ export function validateArod(
 
   rejectUnknownKeys(value, ROOT_KEYS, '$', add);
 
-  if (value.schema_version !== '1.0.0') {
-    add('$.schema_version', 'Must be exactly "1.0.0".');
+  if (value.schema_version !== AR_OD_SCHEMA_VERSION) {
+    add('$.schema_version', `Must be exactly "${AR_OD_SCHEMA_VERSION}".`);
   }
 
   validateMetadata(value.metadata, registry, add);
   validateString(value, 'executive_summary', 1, 4000, '$.executive_summary', add);
   validateChapters(value.chapters, add);
+  validateSource(value.source, add);
 
   return { ok: issues.length === 0, issues };
 }
@@ -84,6 +92,10 @@ function validateMetadata(
   validateString(value, 'title', 1, 120, '$.metadata.title', add);
   validateString(value, 'team', 1, 80, '$.metadata.team', add);
   validateString(value, 'description', 1, 280, '$.metadata.description', add, true);
+
+  if (value.lead !== undefined && (!isString(value.lead) || !HANDLE.test(value.lead))) {
+    add('$.metadata.lead', 'Optional GitHub handle matching ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$.');
+  }
 
   if (!isString(value.division) || resolveDivision(value.division, registry) === null) {
     add('$.metadata.division', `Must be a canonical division from schema/divisions.json.`);
@@ -114,6 +126,39 @@ function validateMetadata(
         add(`$.metadata.tags[${index}]`, 'Tag must match ^[a-z0-9][a-z0-9-]{0,31}$.');
       }
     });
+  }
+}
+
+function validateSource(value: unknown, add: (path: string, message: string) => void): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    add('$.source', 'Must be an object when present.');
+    return;
+  }
+  rejectUnknownKeys(value, SOURCE_KEYS, '$.source', add);
+
+  if (value.docs_ref !== undefined && (!isString(value.docs_ref) || !COMMIT.test(value.docs_ref))) {
+    add('$.source.docs_ref', 'Must be a 40-character lowercase commit SHA.');
+  }
+  if (
+    value.docs_updated_at !== undefined &&
+    (!isString(value.docs_updated_at) || !ISO_INSTANT.test(value.docs_updated_at))
+  ) {
+    add('$.source.docs_updated_at', 'Must be an ISO-8601 UTC instant ending in Z.');
+  }
+
+  if (value.ownership === undefined) return;
+  if (!isRecord(value.ownership)) {
+    add('$.source.ownership', 'Must be an object when present.');
+    return;
+  }
+  rejectUnknownKeys(value.ownership, OWNERSHIP_KEYS, '$.source.ownership', add);
+
+  if (!isString(value.ownership.path) || !/^[A-Za-z0-9._-]{1,120}$/.test(value.ownership.path)) {
+    add('$.source.ownership.path', 'Must be a repository-relative file name.');
+  }
+  if (!isString(value.ownership.sha256) || !HEX64.test(value.ownership.sha256)) {
+    add('$.source.ownership.sha256', 'Must be a lowercase hex SHA-256.');
   }
 }
 

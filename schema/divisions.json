@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0.0",
   "description": "Canonical division registry for the ALRI GROUP OpenDocs portal. Adding a division requires a reviewed change to this file.",
+  "asset_owner": "ALRI Group",
   "divisions": [
     {
       "id": "alri-group",

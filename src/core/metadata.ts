@@ -9,7 +9,15 @@ import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { CompilerError } from './errors.js';
 import { fileExists, readTextFile } from './fsx.js';
-import { gitDefaultBranch, gitLatestTag, gitLastCommitDate, gitRemoteRepo, gitCurrentRef } from './git.js';
+import {
+  DOC_SOURCE_PATHS,
+  gitCurrentRef,
+  gitDefaultBranch,
+  gitLastCommitDate,
+  gitLastCommitTouching,
+  gitLatestTag,
+  gitRemoteRepo,
+} from './git.js';
 import { loadDivisionRegistry, resolveDivision } from './divisions.js';
 import type { LicenseId, ProjectStatus } from './types.js';
 
@@ -21,13 +29,6 @@ export interface Ownership {
   division: string;
   team: string;
   license: LicenseId;
-}
-
-/** Explicit overrides for repositories that do not carry the ownership header yet. */
-export interface OwnershipOverrides {
-  division?: string;
-  team?: string;
-  license?: string;
 }
 
 export interface ProjectIdentity {
@@ -66,22 +67,26 @@ export function stripFencedCode(markdown: string): string {
 }
 
 /**
- * Extracts the ownership block from README.md. Values from the header win; explicit
- * overrides (CLI flags) fill the gaps for repositories that have not migrated yet.
+ * Extracts the legacy ownership block from README.md.
+ *
+ * Kept only for the migration window: `alri-responsibility.arord` is canonical and the
+ * README header is now generated from it. A header without a record carries no lead, no
+ * team slug and no digest, so it cannot drive CODEOWNERS or the portal credits panel.
  */
-export function parseOwnership(readme: string, overrides: OwnershipOverrides = {}): Ownership {
+export function parseOwnership(readme: string): Ownership {
   const match = OWNERSHIP_PATTERN.exec(stripFencedCode(readme));
-  const divisionSource = match?.groups?.division ?? overrides.division;
-  const teamSource = match?.groups?.team ?? overrides.team;
-  const licenseSource = match?.groups?.license ?? overrides.license;
 
-  if (!divisionSource || !teamSource || !licenseSource) {
+  if (!match?.groups) {
     throw new CompilerError(
       'E_OWNERSHIP_MISSING',
       'README.md is missing the mandatory ownership header.',
-      'Add: > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP (or pass --division, --team and --license).',
+      'Add: > **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @handle | **License:** ARGLP',
     );
   }
+
+  const divisionSource = match.groups.division;
+  const teamSource = match.groups.team;
+  const licenseSource = match.groups.license;
 
   const divisionRecord = resolveDivision(divisionSource, loadDivisionRegistry());
   if (!divisionRecord) {
@@ -231,6 +236,10 @@ export function detectVersion(root: string, explicit?: string): string {
 }
 
 /** Resolves updated_at deterministically for CI builds. */
+/**
+ * `updated_at` is scoped to the documentation sources, not to the repository head, so
+ * recompiling after a code-only commit does not change the manifest digest.
+ */
 export function resolveUpdatedAt(root: string, explicit?: string, previous?: string): string {
   if (explicit) return toIsoInstant(explicit, 'flag --updated-at');
 
@@ -238,6 +247,9 @@ export function resolveUpdatedAt(root: string, explicit?: string, previous?: str
   if (epoch && /^\d+$/.test(epoch)) {
     return new Date(Number.parseInt(epoch, 10) * 1000).toISOString();
   }
+
+  const docsCommit = gitLastCommitTouching(root, DOC_SOURCE_PATHS);
+  if (docsCommit) return toIsoInstant(docsCommit.date, 'git documentation commit date');
 
   const commitDate = gitLastCommitDate(root);
   if (commitDate) return toIsoInstant(commitDate, 'git commit date');

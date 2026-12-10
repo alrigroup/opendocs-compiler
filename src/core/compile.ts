@@ -5,7 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
-import { basename, dirname, extname, join, relative } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { CompilerError } from './errors.js';
 import { fileExists, listDocsMarkdown, readTextFile } from './fsx.js';
 import { sha256Hex } from './hash.js';
@@ -16,7 +16,6 @@ import {
   detectVersion,
   normalizeStatus,
   parseDescription,
-  parseOwnership,
   parseTags,
   parseTagList,
   parseTitle,
@@ -25,8 +24,10 @@ import {
   stripFencedCode,
 } from './metadata.js';
 import { validateArod } from './schema.js';
+import { DOC_SOURCE_PATHS, gitLastCommitTouching } from './git.js';
+import { resolveOwnership } from './ownership.js';
 import { assertWithinSizeLimit, byteLength, serializeArod } from './serialize.js';
-import { AR_OD_SCHEMA_VERSION, type ArodDocument, type Metadata } from './types.js';
+import { AR_OD_SCHEMA_VERSION, type ArodDocument, type Metadata, type SourceProvenance } from './types.js';
 
 export interface CompileOptions {
   root: string;
@@ -38,9 +39,8 @@ export interface CompileOptions {
   repository?: string;
   tags?: string;
   summary?: string;
-  division?: string;
-  team?: string;
-  license?: string;
+  /** Explicit `alri-responsibility.arord` path; validated by the same parser. */
+  ownershipPath?: string;
   lenient?: boolean;
 }
 
@@ -62,13 +62,16 @@ export function compileRepository(options: CompileOptions): CompileResult {
   }
 
   const readme = readTextFile(readmePath);
-  const ownership = parseOwnership(readme, {
-    ...(options.division ? { division: options.division } : {}),
-    ...(options.team ? { team: options.team } : {}),
-    ...(options.license ? { license: options.license } : {}),
-  });
   const explicitRepository = sanitizeRepoName(options.repository ?? '');
   const identity = detectRepoIdentity(root, explicitRepository.length > 0 ? explicitRepository : undefined);
+
+  const resolvedOwnership = resolveOwnership({
+    root,
+    readme,
+    ...(options.ownershipPath ? { ownershipPath: resolvePath(options.ownershipPath) } : {}),
+    expectedRepository: identity.name,
+  });
+  const ownership = resolvedOwnership.ownership;
   const ref = detectRef(root, options.ref);
   const title = parseTitle(readme, identity.name);
   const description = parseDescription(readme);
@@ -88,11 +91,14 @@ export function compileRepository(options: CompileOptions): CompileResult {
     team: ownership.team,
     version: detectVersion(root, options.version),
     license: ownership.license,
-    status: normalizeStatus(options.status),
+    status: normalizeStatus(options.status ?? ownership.status),
     updated_at: resolveUpdatedAt(root, options.updatedAt, previousUpdatedAt),
     tags: parseTagsFrom(options.tags, readme) ?? [],
   };
   if (description) metadata.description = description;
+  if (ownership.evidence.lead) metadata.lead = ownership.evidence.lead;
+
+  const source = buildSource(root, metadata.updated_at, ownership.evidence.file, ownership.evidence.sha256);
 
   const summary = resolveSummary(readme, description, collected.explicitSummary, title);
   const document: ArodDocument = {
@@ -100,6 +106,7 @@ export function compileRepository(options: CompileOptions): CompileResult {
     metadata,
     executive_summary: summary,
     chapters,
+    ...(source ? { source } : {}),
   };
 
   const validation = validateArod(document);
@@ -122,9 +129,36 @@ export function compileRepository(options: CompileOptions): CompileResult {
     json,
     hash: sha256Hex(json),
     bytes: byteLength(json),
-    warnings: context.warnings,
+    warnings: [...context.warnings, ...resolvedOwnership.warnings],
     outputPath: existingPath,
   };
+}
+
+function resolvePath(candidate: string): string {
+  return isAbsolute(candidate) ? candidate : resolve(process.cwd(), candidate);
+}
+
+/**
+ * Builds the deterministic provenance block. `docs_updated_at` reuses `metadata.updated_at`
+ * (already documentation-scoped) and `docs_ref` pins the commit those bytes came from, so
+ * the block only moves when the documentation moves.
+ */
+function buildSource(
+  root: string,
+  docsUpdatedAt: string,
+  ownershipPath: string | null,
+  ownershipSha256: string | null,
+): SourceProvenance | null {
+  const source: SourceProvenance = { docs_updated_at: docsUpdatedAt };
+
+  const commit = gitLastCommitTouching(root, DOC_SOURCE_PATHS);
+  if (commit) source.docs_ref = commit.sha;
+
+  if (ownershipPath && ownershipSha256) {
+    source.ownership = { path: ownershipPath, sha256: ownershipSha256 };
+  }
+
+  return Object.keys(source).length > 0 ? source : null;
 }
 
 function collectSources(

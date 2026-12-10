@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "metadata": {
     "repository": "opendocs-compiler",
     "title": "opendocs-compiler",
@@ -8,14 +8,15 @@
     "version": "1.0.0",
     "license": "ARGLP",
     "status": "stable",
-    "updated_at": "2026-12-10T17:04:59.000Z",
+    "updated_at": "2026-12-10T18:07:09.000Z",
     "tags": [
       "opendocs",
       "documentation",
       "compiler",
       "typescript",
       "json-schema"
-    ]
+    ],
+    "lead": "alexsanderalri"
   },
   "executive_summary": "Deterministic, fail-closed compiler that converts ALRI GROUP public repository documentation into the strict `alri-opendocs.arod` manifest.",
   "chapters": [
@@ -121,9 +122,9 @@
           ]
         },
         {
-          "id": "3-manifest-contract-schema-version-1-0-0",
+          "id": "3-manifest-contract-schema-version-1-1-0",
           "order": 4,
-          "title": "3. Manifest Contract (schema_version: \"1.0.0\")",
+          "title": "3. Manifest Contract (schema_version: \"1.1.0\")",
           "blocks": [
             {
               "type": "paragraph",
@@ -132,7 +133,7 @@
             {
               "type": "code",
               "language": "jsonc",
-              "code": "{\n  \"schema_version\": \"1.0.0\",\n  \"metadata\": {\n    \"repository\": \"alri-example-sdk\",\n    \"title\": \"ALRI Example SDK\",\n    \"division\": \"ALRI Development\",\n    \"team\": \"Core Infrastructure\",\n    \"version\": \"1.2.0\",\n    \"license\": \"ARGLP\",\n    \"status\": \"stable\",\n    \"updated_at\": \"2026-12-10T12:00:00.000Z\",\n    \"tags\": [\"sdk\", \"ipc\"],\n    \"description\": \"Optional one-line description.\"\n  },\n  \"executive_summary\": \"Cover-page summary.\",\n  \"chapters\": [\n    {\n      \"id\": \"architecture\",\n      \"order\": 1,\n      \"title\": \"Architecture\",\n      \"sections\": [\n        { \"id\": \"overview\", \"order\": 1, \"title\": \"Overview\", \"blocks\": [] }\n      ]\n    }\n  ]\n}"
+              "code": "{\n  \"schema_version\": \"1.1.0\",\n  \"metadata\": {\n    \"repository\": \"alri-example-sdk\",\n    \"title\": \"ALRI Example SDK\",\n    \"division\": \"ALRI Development\",\n    \"team\": \"Core Infrastructure\",\n    \"version\": \"1.2.0\",\n    \"license\": \"ARGLP\",\n    \"status\": \"stable\",\n    \"updated_at\": \"2026-12-10T12:00:00.000Z\",\n    \"tags\": [\"sdk\", \"ipc\"],\n    \"description\": \"Optional one-line description.\",\n    \"lead\": \"alexsanderalri\"\n  },\n  \"executive_summary\": \"Cover-page summary.\",\n  \"source\": {\n    \"docs_ref\": \"<40-hex commit that last touched the docs>\",\n    \"docs_updated_at\": \"2026-12-10T18:07:09.000Z\",\n    \"ownership\": {\n      \"path\": \"alri-responsibility.arord\",\n      \"sha256\": \"<64-hex digest of the record>\"\n    }\n  },\n  \"chapters\": [\n    {\n      \"id\": \"architecture\",\n      \"order\": 1,\n      \"title\": \"Architecture\",\n      \"sections\": [\n        { \"id\": \"overview\", \"order\": 1, \"title\": \"Overview\", \"blocks\": [] }\n      ]\n    }\n  ]\n}"
             },
             {
               "type": "heading",
@@ -231,19 +232,30 @@
               "text": "4.1 Ownership (mandatory)"
             },
             {
-              "type": "code",
-              "language": "markdown",
-              "code": "> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP"
+              "type": "source_ref",
+              "label": "docs/arord-spec.md",
+              "file": "docs/arord-spec.md",
+              "github_url": "https://github.com/alrigroup/opendocs-compiler/blob/main/docs/arord-spec.md"
             },
             {
               "type": "list",
               "ordered": false,
               "items": [
-                "Division must resolve to an entry of schema/divisions.json (case-insensitive, normalized to the canonical spelling).",
-                "License must be one of ARGNL, ARGLP, ARGLFU, ARGLR.",
-                "Missing header → E_OWNERSHIP_MISSING. Unknown division → E_DIVISION_UNKNOWN.",
-                "The header line is removed before Markdown parsing so it never becomes a callout."
+                "division must resolve against schema/divisions.json (case-insensitive, normalized to the canonical spelling).",
+                "company must equal asset_owner in schema/divisions.json (ALRI Group) — the legal entity, not a division.",
+                "license must be one of ARGNL, ARGLP, ARGLFU, ARGLR.",
+                "lead must be a GitHub handle and must also appear in maintainers.",
+                "Missing record → falls back to the legacy README header with a deprecation warning; missing both → E_OWNERSHIP_MISSING.",
+                "Unknown field, duplicated field, unknown division or unknown license → E_ARORD_* with the offending line number."
               ]
+            },
+            {
+              "type": "paragraph",
+              "text": "The compiler emits the resolved identity into the manifest (metadata.team, metadata.lead) and binds the record by digest (source.ownership.sha256). The legacy header line, when present, is removed before Markdown parsing so it never becomes a callout."
+            },
+            {
+              "type": "paragraph",
+              "text": "ownership write regenerates the two derived artifacts — the single-line header in README.md and CODEOWNERS — and is idempotent. ownership write --check exits 5 when either is stale."
             },
             {
               "type": "heading",
@@ -272,14 +284,19 @@
               "items": [
                 "--updated-at",
                 "SOURCE_DATE_EPOCH",
-                "git log -1 --format=%cI",
+                "git log -1 --format=%cI -- README.md DOCS.md AGENTS.md docs (documentation-scoped)",
+                "git log -1 --format=%cI (repository head)",
                 "previous manifest value",
                 "current time"
               ]
             },
             {
               "type": "paragraph",
-              "text": "CI therefore produces byte-identical manifests for the same commit."
+              "text": "updated_at is documentation-scoped on purpose: a code-only commit leaves the manifest digest untouched, so --check fails only when the documentation actually changed. The same commit feeds source.docs_ref and source.docs_updated_at."
+            },
+            {
+              "type": "paragraph",
+              "text": "CI therefore produces byte-identical manifests for the same documentation state."
             },
             {
               "type": "heading",
@@ -406,6 +423,10 @@
                   "Overrides the repository slug."
                 ],
                 [
+                  "--ownership <file>",
+                  "Reads ownership from an explicit alri-responsibility.arord (demo/monorepo)."
+                ],
+                [
                   "--tags <a,b>",
                   "Overrides tags."
                 ],
@@ -503,7 +524,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Known limitation (schema 1.0.0): inline links in paragraphs are flattened to their label. A future schema 1.1.0 will introduce inline runs (text / code / link) so the portal can render links without accepting raw HTML. This is intentional: the current block model keeps the renderer trivially safe."
+              "text": "Known limitation (schema 1.1.0): inline links in paragraphs are flattened to their label. A future schema 1.2.0 will introduce inline runs (text / code / link) so the portal can render links without accepting raw HTML. This is intentional: the current block model keeps the renderer trivially safe."
             },
             {
               "type": "divider"
@@ -536,7 +557,15 @@
                 ],
                 [
                   "tests/compile.test.ts",
-                  "End-to-end compilation, determinism, hash stability, pinned refs, failure paths."
+                  "End-to-end compilation, determinism, hash stability, pinned refs, provenance binding, failure paths."
+                ],
+                [
+                  "tests/arord.test.ts",
+                  ".arord grammar: magic, unknown field suggestions, duplicates, required fields, handles, lists."
+                ],
+                [
+                  "tests/ownership.test.ts",
+                  "Resolution precedence, digest binding, README header generation, CODEOWNERS, idempotency."
                 ]
               ]
             },
@@ -554,7 +583,7 @@
               "type": "list",
               "ordered": true,
               "items": [
-                "schema 1.1.0: inline text runs (links, emphasis) with a strict discriminated union.",
+                "schema 1.2.0: inline text runs (links, emphasis) with a strict discriminated union.",
                 "Incremental compilation cache keyed by file digest.",
                 "--watch mode for local authoring.",
                 "Manifest diff summary in pull requests (opendocs-compiler diff)."
@@ -563,6 +592,374 @@
           ]
         }
       ]
+    },
+    {
+      "id": "alri-open-responsibility-document-arord-format-1",
+      "order": 2,
+      "title": "ALRI Open Responsibility Document — .arord (format 1)",
+      "sections": [
+        {
+          "id": "overview-2",
+          "order": 1,
+          "title": "Overview",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Normative specification for alri-responsibility.arord."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "1-purpose",
+          "order": 2,
+          "title": "1. Purpose",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": ".arod answers what a project documents. .arord answers who is accountable for it: the legal asset owner, the division, the team, its accountable lead, the maintainers who may approve changes, and the security contact."
+            },
+            {
+              "type": "paragraph",
+              "text": "It is the canonical source. Everything else is derived:"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Artifact",
+                "Consumer",
+                "Derived from .arord"
+              ],
+              "rows": [
+                [
+                  "> **Company:** ... header in README.md",
+                  "humans reading on GitHub",
+                  "yes, generated"
+                ],
+                [
+                  "CODEOWNERS",
+                  "GitHub review routing",
+                  "yes, generated"
+                ],
+                [
+                  "metadata.team, metadata.lead in alri-opendocs.arod",
+                  "OpenDocs portal",
+                  "yes, at compile time"
+                ],
+                [
+                  "source.ownership.sha256 in alri-opendocs.arod",
+                  "integrity binding",
+                  "yes, digest of the record"
+                ]
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "2-location-and-name",
+          "order": 3,
+          "title": "2. Location and name",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "text",
+              "code": "<repository-root>/alri-responsibility.arord"
+            },
+            {
+              "type": "paragraph",
+              "text": "The name is fixed. The compiler does not search for it; a record anywhere else must be passed explicitly with --ownership, and the manifest then records the file name it actually hashed."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "3-grammar",
+          "order": 4,
+          "title": "3. Grammar",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "abnf",
+              "code": "document  = magic 1*(line)\nmagic     = \"ALRI-OPEN-RESPONSIBILITY SP version LF\"\nversion   = \"1\"\nline      = comment / blank / field\ncomment   = *WSP \"#\" *VCHAR LF\nblank     = *WSP LF\nfield     = key \":\" *WSP value *WSP LF\nkey       = ALPHA *( ALPHA / DIGIT / \"-\" )\nvalue     = 1*( VCHAR / WSP )"
+            },
+            {
+              "type": "paragraph",
+              "text": "Rules:"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "The first line must be exactly ALRI-OPEN-RESPONSIBILITY 1. No BOM, no leading whitespace.",
+                "Lines are LF or CRLF; a trailing newline is optional.",
+                "# starts a comment only at the beginning of a line. A # inside a value is literal.",
+                "There is no quoting, escaping, nesting, indentation, typing or anchors. Values are strings.",
+                "Unknown keys, duplicated keys and empty values fail closed with a line number."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Two deliberate consequences:"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "A typo such as liscence: ARGLR is a hard error that suggests license, instead of the silent null that YAML would give.",
+                "The format cannot grow a second interpretation. Anything richer needs format version 2."
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "4-fields",
+          "order": 5,
+          "title": "4. Fields",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Key",
+                "Required",
+                "Format",
+                "Meaning"
+              ],
+              "rows": [
+                [
+                  "repository",
+                  "yes",
+                  "^[a-zA-Z0-9._-]{1,100}$",
+                  "Repository name. Must match the repository the file lives in (case-insensitive)."
+                ],
+                [
+                  "company",
+                  "yes",
+                  "asset owner, case-insensitive",
+                  "Legal owner of the assets. Must equal asset_owner in schema/divisions.json (ALRI Group)."
+                ],
+                [
+                  "division",
+                  "yes",
+                  "canonical division name",
+                  "Engineering/product division. Must resolve against schema/divisions.json."
+                ],
+                [
+                  "license",
+                  "yes",
+                  "ARGNL | ARGLP | ARGLFU | ARGLR",
+                  "License of the repository."
+                ],
+                [
+                  "team",
+                  "yes",
+                  "^[a-z0-9][a-z0-9-]{1,47}$",
+                  "Stable team slug. This is the identifier the portal groups by."
+                ],
+                [
+                  "team-name",
+                  "yes",
+                  "1–80 chars",
+                  "Human spelling of the team. Goes into metadata.team."
+                ],
+                [
+                  "lead",
+                  "yes",
+                  "GitHub handle, optional @",
+                  "Accountable person. Must also appear in maintainers."
+                ],
+                [
+                  "maintainers",
+                  "no",
+                  "comma-separated handles",
+                  "People who may approve merges and publish releases. Defaults to [lead]."
+                ],
+                [
+                  "reviewers",
+                  "no",
+                  "comma-separated handles",
+                  "People expected to review without merge authority."
+                ],
+                [
+                  "security",
+                  "no",
+                  "e-mail",
+                  "Private vulnerability reporting address."
+                ],
+                [
+                  "status",
+                  "no",
+                  "stable | beta | alpha | rc | deprecated",
+                  "Overrides the README/version-derived status."
+                ],
+                [
+                  "since",
+                  "no",
+                  "YYYY-MM-DD",
+                  "Date the current ownership took effect."
+                ],
+                [
+                  "note",
+                  "no",
+                  "≤ 280 chars",
+                  "Free-form clarification. Not rendered as HTML."
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Handle grammar (lead, maintainers, reviewers): ^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$, i.e. GitHub usernames: alphanumeric, single inner hyphens, never leading/trailing hyphen."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "5-example",
+          "order": 6,
+          "title": "5. Example",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "text",
+              "code": "ALRI-OPEN-RESPONSIBILITY 1\n\n# Canonical ownership record for this repository.\n# The README.md header and CODEOWNERS are generated from this file.\n\nrepository: opendocs.web\ncompany: ALRI Group\ndivision: ALRI Development\nlicense: ARGLR\n\nteam: core-infrastructure\nteam-name: Core Infrastructure\nlead: @alexsanderalri\nmaintainers: @alexsanderalri\nsecurity: security@alrigroup.com\nstatus: stable\nsince: 2026-12-10"
+            },
+            {
+              "type": "paragraph",
+              "text": "Generated README line:"
+            },
+            {
+              "type": "code",
+              "language": "markdown",
+              "code": "> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLR"
+            },
+            {
+              "type": "paragraph",
+              "text": "Generated CODEOWNERS:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "# Generated from alri-responsibility.arord by opendocs-compiler.\n# Do not edit by hand: run `opendocs-compiler ownership write`.\n* @alexsanderalri"
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "6-cli",
+          "order": 7,
+          "title": "6. CLI",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "bash",
+              "code": "opendocs-compiler ownership init . --lead <handle> --team <slug> --team-name \"<name>\"\nopendocs-compiler ownership show .\nopendocs-compiler ownership write .            # regenerate README header + CODEOWNERS\nopendocs-compiler ownership write . --check    # fail when derived artifacts are stale"
+            },
+            {
+              "type": "paragraph",
+              "text": "ownership write --check is the gate to run in CI: it exits 5 when the committed README header or CODEOWNERS no longer match the record, without touching the working tree."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "7-binding-to-the-manifest",
+          "order": 8,
+          "title": "7. Binding to the manifest",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "compile reads the record, validates it and emits:"
+            },
+            {
+              "type": "code",
+              "language": "json",
+              "code": "\"metadata\": { \"team\": \"Core Infrastructure\", \"lead\": \"alexsanderalri\" },\n\"source\": {\n  \"docs_ref\": \"<commit that last touched the docs>\",\n  \"docs_updated_at\": \"2026-12-10T18:07:09.000Z\",\n  \"ownership\": {\n    \"path\": \"alri-responsibility.arord\",\n    \"sha256\": \"789906cab8b2c1238164c4cae4e9d1782213513d9d55a1f15b05ac7f5f401db4\"\n  }\n}"
+            },
+            {
+              "type": "paragraph",
+              "text": "The digest lets any consumer prove which record produced the document. The manifest never caches the record's prose, only its identity and hash, so rotating a maintainer cannot silently change a document's meaning."
+            },
+            {
+              "type": "paragraph",
+              "text": "Everything in source is documentation-scoped and therefore deterministic: metadata.updated_at and docs_updated_at move only when README.md, DOCS.md, AGENTS.md or docs/ change. A code-only commit does not invalidate --check."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "8-migration-and-enforcement",
+          "order": 9,
+          "title": "8. Migration and enforcement",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "The legacy > **Division:** ... | **Maintainer Team:** ... | **License:** ... README header is still accepted, with a deprecation warning, when no record exists. It carries no lead, no team slug and no digest, so it cannot drive CODEOWNERS or the credits panel."
+            },
+            {
+              "type": "paragraph",
+              "text": "Enforcement is a product property, not a policy document: the OpenDocs worker refuses to index a repository whose manifest has no source.ownership.sha256. Set OPENDOCS_REQUIRE_OWNERSHIP=0 during a migration window to publish such repositories flagged as unclaimed instead."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "9-versioning",
+          "order": 10,
+          "title": "9. Versioning",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "The magic line carries the format version. Adding, renaming or removing a field requires version 2 and a parallel reader; unknown keys are rejected, so a v1 reader can never silently accept a v2 record. The compiler ships the only implementation."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "10-non-goals",
+          "order": 11,
+          "title": "10. Non-goals",
+          "blocks": [
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "Not CODEOWNERS. CODEOWNERS maps paths to reviewers and has its own syntax; it is an output of this file.",
+                "Not a service catalog. No SLAs, on-call rotations, runbooks or dependencies live here.",
+                "Not a signature. The record is covered by the manifest digest; signed manifests are future work."
+              ]
+            }
+          ]
+        }
+      ]
     }
-  ]
+  ],
+  "source": {
+    "docs_ref": "b718a9edf60b0366c86af5a8b943ac402ede4eb0",
+    "docs_updated_at": "2026-12-10T18:07:09.000Z",
+    "ownership": {
+      "path": "alri-responsibility.arord",
+      "sha256": "789906cab8b2c1238164c4cae4e9d1782213513d9d55a1f15b05ac7f5f401db4"
+    }
+  }
 }

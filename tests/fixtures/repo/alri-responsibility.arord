@@ -1,0 +1,18 @@
+ALRI-OPEN-RESPONSIBILITY 1
+
+# Canonical ownership record for this repository.
+# The README.md header and CODEOWNERS are generated from this file.
+
+repository: alri-example-sdk
+company: ALRI Group
+division: ALRI Development
+license: ARGLP
+
+team: core-infrastructure
+team-name: Core Infrastructure
+lead: @alri-lead
+maintainers: @alri-lead, @alri-maintainer
+reviewers: @alri-reviewer
+security: security@alrigroup.com
+status: stable
+since: 2026-01-15

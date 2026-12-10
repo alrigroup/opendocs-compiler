@@ -43,7 +43,7 @@ describe('compileRepository', () => {
     expect(first.json).toBe(second.json);
     expect(first.hash).toBe(second.hash);
     expect(first.hash).toBe(sha256Hex(first.json));
-    expect(first.document.schema_version).toBe('1.0.0');
+    expect(first.document.schema_version).toBe('1.1.0');
   });
 
   it('extracts ownership, version, tags and summary', () => {
@@ -80,9 +80,10 @@ describe('compileRepository', () => {
     expect(json).toContain('https://github.com/alrigroup/alri-example-sdk/blob/deadbeef/src/arwe_server.c#L10-L20');
   });
 
-  it('fails closed when README ownership is missing', () => {
+  it('fails closed when neither the record nor the README header exists', () => {
     const brokenRoot = makeWorkspace();
     try {
+      rmSync(resolve(brokenRoot, 'alri-responsibility.arord'));
       writeFileSync(resolve(brokenRoot, 'README.md'), '# Title\n\nNo ownership.\n', 'utf8');
       expect(() => compileRepository({ ...baseOptions, root: brokenRoot })).toThrowError(CompilerError);
     } finally {
@@ -90,20 +91,49 @@ describe('compileRepository', () => {
     }
   });
 
-  it('rejects divisions outside the canonical registry', () => {
+  it('rejects divisions outside the canonical registry declared in the record', () => {
     const brokenRoot = makeWorkspace();
     try {
-      const path = resolve(brokenRoot, 'README.md');
-      const readme = readFileSync(path, 'utf8').replace('ALRI Development', 'ALRI Developmnet');
-      writeFileSync(path, readme, 'utf8');
+      const path = resolve(brokenRoot, 'alri-responsibility.arord');
+      const record = readFileSync(path, 'utf8').replace('ALRI Development', 'ALRI Developmnet');
+      writeFileSync(path, record, 'utf8');
       try {
         compileRepository({ ...baseOptions, root: brokenRoot });
         throw new Error('expected failure');
       } catch (error) {
-        expect((error as CompilerError).code).toBe('E_DIVISION_UNKNOWN');
+        expect((error as CompilerError).code).toBe('E_ARORD_DIVISION');
       }
     } finally {
       rmSync(brokenRoot, { recursive: true, force: true });
     }
+  });
+
+  it('prefers the record over a conflicting README header', () => {
+    const conflictedRoot = makeWorkspace();
+    try {
+      const path = resolve(conflictedRoot, 'README.md');
+      const readme = readFileSync(path, 'utf8').replace('ALRI Development', 'ALRI Games');
+      writeFileSync(path, readme, 'utf8');
+      const { document } = compileRepository({ ...baseOptions, root: conflictedRoot });
+      expect(document.metadata.division).toBe('ALRI Development');
+      expect(document.metadata.team).toBe('Core Infrastructure');
+    } finally {
+      rmSync(conflictedRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('records provenance and the ownership digest in the manifest', () => {
+    const { document, json } = compileRepository(baseOptions);
+    const recordPath = resolve(workspace, 'alri-responsibility.arord');
+
+    expect(document.metadata.lead).toBe('alri-lead');
+    expect(document.source).toMatchObject({
+      docs_updated_at: '2026-12-10T12:00:00.000Z',
+      ownership: {
+        path: 'alri-responsibility.arord',
+        sha256: sha256Hex(readFileSync(recordPath, 'utf8')),
+      },
+    });
+    expect(JSON.parse(json).source.ownership.sha256).toHaveLength(64);
   });
 });

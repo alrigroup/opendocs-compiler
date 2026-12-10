@@ -6,7 +6,7 @@
  */
 
 import { CompilerError } from './errors.js';
-import type { ArodDocument, Block, Chapter, Metadata, Section } from './types.js';
+import type { ArodDocument, Block, Chapter, Metadata, Section, SourceProvenance } from './types.js';
 
 /** Hard ceiling enforced by both the worker and the browser client. */
 export const MAX_AROD_BYTES = 5 * 1024 * 1024;
@@ -36,12 +36,24 @@ export function assertWithinSizeLimit(value: string): void {
 }
 
 function orderDocument(document: ArodDocument): ArodDocument {
-  return {
+  const ordered: ArodDocument = {
     schema_version: document.schema_version,
     metadata: orderMetadata(document.metadata),
     executive_summary: document.executive_summary,
     chapters: document.chapters.map(orderChapter),
   };
+  if (document.source !== undefined) ordered.source = orderSource(document.source);
+  return ordered;
+}
+
+function orderSource(source: SourceProvenance): SourceProvenance {
+  const ordered: SourceProvenance = {};
+  if (source.docs_ref !== undefined) ordered.docs_ref = source.docs_ref;
+  if (source.docs_updated_at !== undefined) ordered.docs_updated_at = source.docs_updated_at;
+  if (source.ownership !== undefined) {
+    ordered.ownership = { path: source.ownership.path, sha256: source.ownership.sha256 };
+  }
+  return ordered;
 }
 
 function orderMetadata(metadata: Metadata): Metadata {
@@ -57,6 +69,7 @@ function orderMetadata(metadata: Metadata): Metadata {
     tags: [...metadata.tags],
   };
   if (metadata.description !== undefined) ordered.description = metadata.description;
+  if (metadata.lead !== undefined) ordered.lead = metadata.lead;
   return ordered;
 }
 

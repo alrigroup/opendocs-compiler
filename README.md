@@ -9,7 +9,7 @@
 <h1 align="center">opendocs-compiler</h1>
 <p align="center"><em>Deterministic compiler that turns Markdown documentation into the strict <code>alri-opendocs.arod</code> manifest consumed by the ALRI GROUP OpenDocs portal.</em></p>
 
-> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP
+> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLP
 > **Tags:** opendocs, documentation, compiler, typescript, json-schema
 
 ---
@@ -34,8 +34,14 @@ duplication while keeping the GitHub reading experience intact.
   endpoints and source references become typed blocks. Raw HTML is dropped, never rendered.
 - **Pinned GitHub URLs**: images and `source_ref` links are rewritten to
   `raw.githubusercontent.com` / `github.com` URLs bound to an explicit ref (commit SHA by default in CI).
-- **Deterministic output**: fixed key order, 2-space indentation, `updated_at` derived from
-  `SOURCE_DATE_EPOCH` / git commit date. Identical inputs produce identical SHA-256 digests.
+- **Accountable ownership** (`alri-responsibility.arord`): a strict, line-oriented record that names
+  the asset owner, division, team, lead, maintainers and security contact. It is the single source
+  for the README header, `CODEOWNERS` and the portal credits panel.
+- **Deterministic output**: fixed key order, 2-space indentation, `updated_at` scoped to the
+  documentation sources and derived from `SOURCE_DATE_EPOCH` / git commit date. A code-only commit
+  does not change the digest, so `--check` stays meaningful.
+- **Provenance binding**: the manifest records the documentation commit and the SHA-256 of the
+  ownership record it was built from.
 - **Zero-warning CI mode**: `--check` fails the build when the committed manifest is stale.
 
 ## Requirements & Building
@@ -67,20 +73,43 @@ node dist/cli.js hash ./alri-opendocs.arod
 
 # Print the canonical divisions
 node dist/cli.js divisions
+
+# Create the canonical ownership record
+node dist/cli.js ownership init . --lead <handle> --team core-infrastructure \
+  --team-name "Core Infrastructure" --license ARGLP
+
+# Inspect it / regenerate the derived artifacts
+node dist/cli.js ownership show .
+node dist/cli.js ownership write .
+node dist/cli.js ownership write . --check   # CI gate, exits 5 when stale
 ```
 
-Required ownership header in `README.md`:
+Every repository declares who is accountable in `alri-responsibility.arord`:
+
+```text
+ALRI-OPEN-RESPONSIBILITY 1
+
+repository: example-sdk
+company: ALRI Group
+division: ALRI Development
+license: ARGLP
+
+team: core-infrastructure
+team-name: Core Infrastructure
+lead: @alexsanderalri
+maintainers: @alexsanderalri
+security: security@alrigroup.com
+```
+
+The header in `README.md` and `CODEOWNERS` are **generated** from it:
 
 ```markdown
-> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP
+> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLP
 ```
 
-Repositories that have not adopted the header yet can supply the same values explicitly
-(values in the README always win):
-
-```bash
-node dist/cli.js compile . --division "ALRI Games" --team "Core Infrastructure" --license ARGLP
-```
+The legacy `> **Division:** ... | **Maintainer Team:** ... | **License:** ...` header is still
+accepted with a deprecation warning during the migration window, but it carries no lead and no
+digest, so it cannot drive `CODEOWNERS`. Full grammar: [docs/arord-spec.md](docs/arord-spec.md).
 
 Optional metadata lines understood by the compiler:
 
