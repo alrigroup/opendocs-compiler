@@ -190,6 +190,9 @@ opendocs-compiler divisions
 | `--status <status>` | `stable`, `beta`, `alpha`, `rc`, `deprecated`. |
 | `--updated-at <iso>` | Overrides `updated_at`. |
 | `--repository <slug>` | Overrides the repository slug. |
+| `--division <name>` | Overrides the division when the README header is absent. |
+| `--team <name>` | Overrides the maintainer team when the README header is absent. |
+| `--license <id>` | Overrides the license when the README header is absent. |
 | `--tags <a,b>` | Overrides tags. |
 | `--summary <text>` | Overrides the executive summary. |
 | `--check` | Fails when the committed manifest is stale. |

@@ -38,6 +38,9 @@ export interface CompileOptions {
   repository?: string;
   tags?: string;
   summary?: string;
+  division?: string;
+  team?: string;
+  license?: string;
   lenient?: boolean;
 }
 
@@ -59,7 +62,11 @@ export function compileRepository(options: CompileOptions): CompileResult {
   }
 
   const readme = readTextFile(readmePath);
-  const ownership = parseOwnership(readme);
+  const ownership = parseOwnership(readme, {
+    ...(options.division ? { division: options.division } : {}),
+    ...(options.team ? { team: options.team } : {}),
+    ...(options.license ? { license: options.license } : {}),
+  });
   const explicitRepository = sanitizeRepoName(options.repository ?? '');
   const identity = detectRepoIdentity(root, explicitRepository.length > 0 ? explicitRepository : undefined);
   const ref = detectRef(root, options.ref);

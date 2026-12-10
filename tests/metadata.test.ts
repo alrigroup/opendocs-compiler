@@ -33,6 +33,26 @@ describe('ownership header', () => {
     expect(parseOwnership(readme).division).toBe('ALRI Games');
   });
 
+  it('accepts explicit overrides when the header is absent', () => {
+    const readme = '# Title\n\nNo ownership header yet.';
+    expect(
+      parseOwnership(readme, {
+        division: 'ALRI Games',
+        team: 'Gameplay',
+        license: 'argnl',
+      }),
+    ).toEqual({ division: 'ALRI Games', team: 'Gameplay', license: 'ARGNL' });
+  });
+
+  it('prefers the header over conflicting overrides', () => {
+    const readme = '> **Division:** ALRI Development | **Maintainer Team:** Core | **License:** ARGLP';
+    expect(parseOwnership(readme, { division: 'ALRI Games', team: 'Other', license: 'ARGLR' })).toEqual({
+      division: 'ALRI Development',
+      team: 'Core',
+      license: 'ARGLP',
+    });
+  });
+
   it('fails closed when the header is missing', () => {
     expect(() => parseOwnership('# Title\n\nNo ownership here.')).toThrowError(CompilerError);
     try {

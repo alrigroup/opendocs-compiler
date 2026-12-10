@@ -89,6 +89,22 @@ describe('markdown to chapters', () => {
     expect((code as { code: string }).code).toContain('ar_ipc_call');
   });
 
+  it('drops an alert marker that has no prose', () => {
+    const chapters_ = markdownToChapters(
+      [
+        {
+          path: 'DOCS.md',
+          markdown: '# Manual\n\n> [!CAUTION]\n> ## Deprecated\n\nBody text.\n',
+          fallbackTitle: 'Manual',
+        },
+      ],
+      context,
+    );
+    const blocks = allBlocks(chapters_);
+    expect(blocks.some((block) => block.type === 'callout')).toBe(false);
+    expect(blocks.some((block) => block.type === 'heading' || block.type === 'paragraph')).toBe(true);
+  });
+
   it('parses GFM callouts with variant, title and body', () => {
     const callout = allBlocks([chapters[0]]).find((block) => block.type === 'callout');
     expect(callout).toEqual({

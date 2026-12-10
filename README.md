@@ -46,7 +46,7 @@ duplication while keeping the GitHub reading experience intact.
 ```bash
 npm ci
 npm run build      # tsc -> dist/
-npm test           # Vitest suite (34 tests)
+npm test           # Vitest suite (39 tests)
 npm run check      # type-check only
 ```
 
@@ -73,6 +73,13 @@ Required ownership header in `README.md`:
 
 ```markdown
 > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP
+```
+
+Repositories that have not adopted the header yet can supply the same values explicitly
+(values in the README always win):
+
+```bash
+node dist/cli.js compile . --division "ALRI Games" --team "Core Infrastructure" --license ARGLP
 ```
 
 Optional metadata lines understood by the compiler:

@@ -31,6 +31,9 @@ COMPILE OPTIONS
   --status <status>    stable | beta | alpha | rc | deprecated (default: stable)
   --updated-at <iso>   Override updated_at (default: SOURCE_DATE_EPOCH, git date, previous value)
   --repository <name>  Override the repository slug
+  --division <name>    Override the division (must exist in schema/divisions.json)
+  --team <name>        Override the maintainer team
+  --license <id>       Override the license (ARGNL, ARGLP, ARGLFU, ARGLR)
   --tags <a,b,c>       Override tags (default: "> **Tags:** a, b" in README.md)
   --summary <text>     Override the executive summary
   --check              Fail when the committed manifest is out of date
@@ -118,6 +121,9 @@ function runCompile(target: string | undefined, flags: Flags): number {
     status: flagString(flags, 'status'),
     updatedAt: flagString(flags, 'updated-at'),
     repository: flagString(flags, 'repository'),
+    division: flagString(flags, 'division'),
+    team: flagString(flags, 'team'),
+    license: flagString(flags, 'license'),
     tags: flagString(flags, 'tags'),
     summary: flagString(flags, 'summary'),
     lenient: flags.lenient === true,

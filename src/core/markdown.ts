@@ -162,7 +162,7 @@ function nodeToBlocks(node: RootContent, source: MarkdownSource, context: Markdo
     case 'list':
       return [listBlock(node)];
     case 'table':
-      return [tableBlock(node)];
+      return tableBlocks(node);
     case 'thematicBreak':
       return [{ type: 'divider' }];
     case 'image':
@@ -238,7 +238,11 @@ function blockquoteBlocks(node: Blockquote): Block[] {
   if (title.length > 0 && body.length > 0) {
     return [{ type: 'callout', variant, title: trimTitle(title), text: body }];
   }
-  return [{ type: 'callout', variant, text: body.length > 0 ? body : title }];
+
+  const fallback = body.length > 0 ? body : title;
+  // An alert marker with no prose (e.g. "> [!CAUTION]" followed only by headings) is dropped.
+  if (fallback.length === 0) return [];
+  return [{ type: 'callout', variant, text: fallback }];
 }
 
 function codeBlock(node: Code): Block {
@@ -279,7 +283,7 @@ function flattenListItem(item: ListItem, depth: number): string[] {
   return texts;
 }
 
-function tableBlock(node: Table): Block {
+function tableBlocks(node: Table): Block[] {
   const headers = (node.children[0]?.children ?? []).map((cell) => trimText(inlineText(cell.children)));
   const rows = node.children.slice(1).map((row) => {
     const cells = row.children.map((cell) => trimText(inlineText(cell.children)));
@@ -288,9 +292,10 @@ function tableBlock(node: Table): Block {
   });
 
   if (headers.length === 0 || headers.some((header) => header.length === 0)) {
-    return { type: 'paragraph', text: rows.map((row) => row.join(' | ')).join('\n') };
+    const flattened = rows.map((row) => row.join(' | ')).join('\n');
+    return flattened.trim().length > 0 ? [{ type: 'paragraph', text: flattened }] : [];
   }
-  return { type: 'table', headers, rows };
+  return [{ type: 'table', headers, rows }];
 }
 
 function imageBlocks(node: Image, source: MarkdownSource, context: MarkdownContext): Block[] {

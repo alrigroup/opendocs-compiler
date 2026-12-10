@@ -23,6 +23,13 @@ export interface Ownership {
   license: LicenseId;
 }
 
+/** Explicit overrides for repositories that do not carry the ownership header yet. */
+export interface OwnershipOverrides {
+  division?: string;
+  team?: string;
+  license?: string;
+}
+
 export interface ProjectIdentity {
   owner: string;
   name: string;
@@ -58,36 +65,43 @@ export function stripFencedCode(markdown: string): string {
   return output.join('\n');
 }
 
-/** Extracts the mandatory ownership header from README.md. Fails closed. */
-export function parseOwnership(readme: string): Ownership {
+/**
+ * Extracts the ownership block from README.md. Values from the header win; explicit
+ * overrides (CLI flags) fill the gaps for repositories that have not migrated yet.
+ */
+export function parseOwnership(readme: string, overrides: OwnershipOverrides = {}): Ownership {
   const match = OWNERSHIP_PATTERN.exec(stripFencedCode(readme));
-  if (!match?.groups) {
+  const divisionSource = match?.groups?.division ?? overrides.division;
+  const teamSource = match?.groups?.team ?? overrides.team;
+  const licenseSource = match?.groups?.license ?? overrides.license;
+
+  if (!divisionSource || !teamSource || !licenseSource) {
     throw new CompilerError(
       'E_OWNERSHIP_MISSING',
       'README.md is missing the mandatory ownership header.',
-      'Add: > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP',
+      'Add: > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP (or pass --division, --team and --license).',
     );
   }
 
-  const divisionRecord = resolveDivision(match.groups.division, loadDivisionRegistry());
+  const divisionRecord = resolveDivision(divisionSource, loadDivisionRegistry());
   if (!divisionRecord) {
     throw new CompilerError(
       'E_DIVISION_UNKNOWN',
-      `Division "${match.groups.division.trim()}" is not in the canonical registry.`,
+      `Division "${divisionSource.trim()}" is not in the canonical registry.`,
       'Allowed divisions are listed in schema/divisions.json (opendocs-compiler).',
     );
   }
 
-  const team = match.groups.team.trim();
+  const team = teamSource.trim();
   if (team.length === 0 || team.length > 80) {
     throw new CompilerError('E_TEAM_INVALID', 'Maintainer Team must be between 1 and 80 characters.');
   }
 
-  const license = match.groups.license.trim().toUpperCase() as LicenseId;
+  const license = licenseSource.trim().toUpperCase() as LicenseId;
   if (!LICENSES.includes(license)) {
     throw new CompilerError(
       'E_LICENSE_INVALID',
-      `License "${match.groups.license}" is not an approved ARGL license.`,
+      `License "${licenseSource}" is not an approved ARGL license.`,
       `Allowed: ${LICENSES.join(', ')}`,
     );
   }
