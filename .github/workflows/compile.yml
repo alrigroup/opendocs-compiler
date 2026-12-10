@@ -25,6 +25,14 @@ on:
         description: Node.js version used to build and run the compiler.
         type: string
         default: "20"
+      version:
+        description: Strict SemVer published in the manifest. Empty keeps auto-detection.
+        type: string
+        default: ""
+      status:
+        description: Project lifecycle status (stable, beta, alpha, rc, deprecated). Empty keeps "stable".
+        type: string
+        default: ""
     outputs:
       sha256:
         description: SHA-256 of the compiled manifest.
@@ -77,9 +85,14 @@ jobs:
         id: compile
         env:
           MANIFEST_PATH: ${{ inputs.manifest-path }}
+          VERSION: ${{ inputs.version }}
+          STATUS: ${{ inputs.status }}
         run: |
           set -euo pipefail
-          node .opendocs-compiler/dist/cli.js compile . --out "$MANIFEST_PATH" \
+          ARGS=()
+          if [ -n "$VERSION" ]; then ARGS+=(--version "$VERSION"); fi
+          if [ -n "$STATUS" ]; then ARGS+=(--status "$STATUS"); fi
+          node .opendocs-compiler/dist/cli.js compile . --out "$MANIFEST_PATH" "${ARGS[@]}" \
             | tee /tmp/opendocs-compile.log
           SHA="$(node .opendocs-compiler/dist/cli.js hash "$MANIFEST_PATH")"
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
