@@ -22,6 +22,7 @@ import {
   parseTitle,
   resolveUpdatedAt,
   sanitizeRepoName,
+  stripFencedCode,
 } from './metadata.js';
 import { validateArod } from './schema.js';
 import { assertWithinSizeLimit, byteLength, serializeArod } from './serialize.js';
@@ -160,7 +161,7 @@ function collectSources(
 }
 
 function extractSummaryLine(markdown: string): string | undefined {
-  const match = /^>\s*\*\*Summary:\*\*\s*(?<summary>.+)$/m.exec(markdown);
+  const match = /^>\s*\*\*Summary:\*\*\s*(?<summary>.+)$/m.exec(stripFencedCode(markdown));
   const summary = match?.groups?.summary?.trim();
   return summary && summary.length > 0 ? summary.slice(0, 4000) : undefined;
 }

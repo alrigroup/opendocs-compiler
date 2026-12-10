@@ -33,9 +33,34 @@ const OWNERSHIP_PATTERN =
 
 const TAGS_PATTERN = /^>\s*\*\*Tags:\*\*\s*(?<tags>.+)$/m;
 
+/** Strips fenced code blocks (``` / ~~~) so examples never become metadata. */
+export function stripFencedCode(markdown: string): string {
+  const output: string[] = [];
+  let fence: string | null = null;
+
+  for (const line of markdown.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    const opener = /^(`{3,}|~{3,})/.exec(trimmed);
+    if (fence === null && opener) {
+      fence = opener[1][0];
+      output.push('');
+      continue;
+    }
+    if (fence !== null) {
+      if (opener && opener[1][0] === fence) {
+        fence = null;
+      }
+      output.push('');
+      continue;
+    }
+    output.push(line);
+  }
+  return output.join('\n');
+}
+
 /** Extracts the mandatory ownership header from README.md. Fails closed. */
 export function parseOwnership(readme: string): Ownership {
-  const match = OWNERSHIP_PATTERN.exec(readme);
+  const match = OWNERSHIP_PATTERN.exec(stripFencedCode(readme));
   if (!match?.groups) {
     throw new CompilerError(
       'E_OWNERSHIP_MISSING',
@@ -70,16 +95,26 @@ export function parseOwnership(readme: string): Ownership {
   return { division: divisionRecord.name, team, license };
 }
 
-/** Extracts the first H1 as the project title. */
+/** Extracts the first markdown H1 (outside code fences) as the project title. */
 export function parseTitle(readme: string, fallback: string): string {
-  const match = /^#\s+(?<title>.+)$/m.exec(readme);
-  const raw = match?.groups?.title ?? fallback;
-  return stripInlineMarkdown(raw).slice(0, 120);
+  const source = stripFencedCode(readme);
+  const markdownHeading = /^#\s+(?<title>.+)$/m.exec(source);
+  if (markdownHeading?.groups) {
+    return stripInlineMarkdown(markdownHeading.groups.title).slice(0, 120);
+  }
+
+  const htmlHeading = /<h1[^>]*>(?<title>[\s\S]*?)<\/h1>/i.exec(source);
+  if (htmlHeading?.groups) {
+    const title = stripInlineMarkdown(htmlHeading.groups.title.replace(/\s+/g, ' ')).slice(0, 120);
+    if (title.length > 0) return title;
+  }
+
+  return stripInlineMarkdown(fallback).slice(0, 120);
 }
 
 /** First human paragraph after the title, excluding badges, images and ownership blocks. */
 export function parseDescription(readme: string): string | undefined {
-  const lines = readme.split(/\r?\n/);
+  const lines = stripFencedCode(readme).split(/\r?\n/);
   let started = false;
   const collected: string[] = [];
 
@@ -116,7 +151,7 @@ export function parseDescription(readme: string): string | undefined {
 }
 
 export function parseTags(readme: string): string[] | undefined {
-  const match = TAGS_PATTERN.exec(readme);
+  const match = TAGS_PATTERN.exec(stripFencedCode(readme));
   if (!match?.groups) return undefined;
   return parseTagList(match.groups.tags);
 }

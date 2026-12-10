@@ -529,11 +529,32 @@ const METADATA_LINE =
 
 /**
  * Removes ownership/summary/tag metadata lines before Markdown parsing:
- * they are inputs to `metadata`, not documentation content.
+ * they are inputs to `metadata`, not documentation content. Fenced code is
+ * preserved untouched so examples remain visible.
  */
 export function stripMetadataLines(markdown: string): string {
-  return markdown
-    .split(/\r?\n/)
-    .filter((line) => !METADATA_LINE.test(line.trim()))
-    .join('\n');
+  let fence: string | null = null;
+  const output: string[] = [];
+
+  for (const line of markdown.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    const opener = /^(`{3,}|~{3,})/.exec(trimmed);
+
+    if (fence === null && opener) {
+      fence = opener[1][0];
+      output.push(line);
+      continue;
+    }
+    if (fence !== null) {
+      if (opener && opener[1][0] === fence) fence = null;
+      output.push(line);
+      continue;
+    }
+    if (METADATA_LINE.test(trimmed)) {
+      output.push('');
+      continue;
+    }
+    output.push(line);
+  }
+  return output.join('\n');
 }

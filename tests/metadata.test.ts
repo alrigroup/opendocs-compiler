@@ -61,6 +61,25 @@ describe('ownership header', () => {
       expect((error as CompilerError).code).toBe('E_LICENSE_INVALID');
     }
   });
+
+  it('ignores ownership headers and titles that live inside fenced code blocks', () => {
+    const readme = [
+      '# Real Project',
+      '',
+      '```markdown',
+      '> **Division:** ALRI Games | **Maintainer Team:** Fake | **License:** ARGNL',
+      '# Fake Title',
+      '```',
+    ].join('\n');
+
+    expect(() => parseOwnership(readme)).toThrowError(CompilerError);
+    expect(parseTitle(readme, 'fallback')).toBe('Real Project');
+  });
+
+  it('falls back to the HTML h1 used by the README standard', () => {
+    const readme = '<h1 align="center">opendocs-compiler</h1>\n';
+    expect(parseTitle(readme, 'fallback')).toBe('opendocs-compiler');
+  });
 });
 
 describe('readme extraction', () => {

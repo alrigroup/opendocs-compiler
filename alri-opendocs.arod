@@ -1,0 +1,568 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "repository": "opendocs-compiler",
+    "title": "opendocs-compiler",
+    "division": "ALRI Development",
+    "team": "Core Infrastructure",
+    "version": "1.0.0",
+    "license": "ARGLP",
+    "status": "stable",
+    "updated_at": "2026-12-10T17:04:59.000Z",
+    "tags": [
+      "opendocs",
+      "documentation",
+      "compiler",
+      "typescript",
+      "json-schema"
+    ]
+  },
+  "executive_summary": "Deterministic, fail-closed compiler that converts ALRI GROUP public repository documentation into the strict `alri-opendocs.arod` manifest.",
+  "chapters": [
+    {
+      "id": "opendocs-compiler-technical-manual",
+      "order": 1,
+      "title": "opendocs-compiler — Technical Manual",
+      "sections": [
+        {
+          "id": "overview",
+          "order": 1,
+          "title": "Overview",
+          "blocks": [
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "1-purpose-and-position-in-the-platform",
+          "order": 2,
+          "title": "1. Purpose and Position in the Platform",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "OpenDocs exposes the open-source documentation of every ALRI GROUP division as a public, read-only portal. The portal cannot consume loose Markdown: it needs a deterministic, machine-verifiable manifest. opendocs-compiler is the only component allowed to produce that manifest."
+            },
+            {
+              "type": "paragraph",
+              "text": "Pipeline position:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "Repository (README.md + DOCS.md + docs/*.md)\n        │\n        ▼\nopendocs-compiler  ──►  alri-opendocs.arod  ──►  committed by CI\n        │                                          │\n        ▼                                          ▼\nopendocs.worker (SHA-256, index)          Browser (fetch + SHA-256 check + render)"
+            },
+            {
+              "type": "paragraph",
+              "text": "The compiler is not a runtime dependency of the portal. It runs in GitHub Actions."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "2-module-map",
+          "order": 3,
+          "title": "2. Module Map",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Module",
+                "Responsibility"
+              ],
+              "rows": [
+                [
+                  "src/cli.ts",
+                  "Argument parsing, exit codes, human/JSON output, init workflow generator."
+                ],
+                [
+                  "src/core/compile.ts",
+                  "Orchestrates metadata, sources, chapters, validation and serialization."
+                ],
+                [
+                  "src/core/metadata.ts",
+                  "Ownership header, title, description, tags, version and timestamp resolution."
+                ],
+                [
+                  "src/core/markdown.ts",
+                  "mdast (remark + GFM) to typed Block conversion; image and source-reference resolution."
+                ],
+                [
+                  "src/core/schema.ts",
+                  "Strict structural validator (unknown keys, block types, limits, canonical divisions)."
+                ],
+                [
+                  "src/core/serialize.ts",
+                  "Fixed key order, 2-space JSON, 5 MiB ceiling."
+                ],
+                [
+                  "src/core/divisions.ts",
+                  "Canonical division registry loader and case-insensitive normalizer."
+                ],
+                [
+                  "src/core/fsx.ts",
+                  "Path-traversal guard, atomic writes, deterministic docs/ ordering."
+                ],
+                [
+                  "src/core/hash.ts",
+                  "SHA-256 and constant-time hex comparison."
+                ],
+                [
+                  "src/core/slug.ts",
+                  "Kebab-case anchor generation with collision suffixes."
+                ]
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "3-manifest-contract-schema-version-1-0-0",
+          "order": 4,
+          "title": "3. Manifest Contract (schema_version: \"1.0.0\")",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "The normative contract is schema/arod.schema.json (JSON Schema 2020-12). The TypeScript mirror lives in src/core/types.ts."
+            },
+            {
+              "type": "code",
+              "language": "jsonc",
+              "code": "{\n  \"schema_version\": \"1.0.0\",\n  \"metadata\": {\n    \"repository\": \"alri-example-sdk\",\n    \"title\": \"ALRI Example SDK\",\n    \"division\": \"ALRI Development\",\n    \"team\": \"Core Infrastructure\",\n    \"version\": \"1.2.0\",\n    \"license\": \"ARGLP\",\n    \"status\": \"stable\",\n    \"updated_at\": \"2026-12-10T12:00:00.000Z\",\n    \"tags\": [\"sdk\", \"ipc\"],\n    \"description\": \"Optional one-line description.\"\n  },\n  \"executive_summary\": \"Cover-page summary.\",\n  \"chapters\": [\n    {\n      \"id\": \"architecture\",\n      \"order\": 1,\n      \"title\": \"Architecture\",\n      \"sections\": [\n        { \"id\": \"overview\", \"order\": 1, \"title\": \"Overview\", \"blocks\": [] }\n      ]\n    }\n  ]\n}"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.1 Block types and their Markdown origin"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Block",
+                "Produced from",
+                "Notes"
+              ],
+              "rows": [
+                [
+                  "paragraph",
+                  "Paragraph text",
+                  "Inline formatting is flattened to plain text."
+                ],
+                [
+                  "heading",
+                  "### … ######",
+                  "H1 starts a chapter, H2 starts a section."
+                ],
+                [
+                  "code",
+                  "Fenced code",
+                  "language from the info string; filename from title=\"…\" or a bare filename."
+                ],
+                [
+                  "callout",
+                  "Blockquote",
+                  "> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] map to note/tip/warning/caution."
+                ],
+                [
+                  "table",
+                  "GFM table",
+                  "Rows are padded/truncated to the header count."
+                ],
+                [
+                  "list",
+                  "Ordered/unordered list",
+                  "Nested items are flattened with an en dash indent."
+                ],
+                [
+                  "api_endpoint",
+                  "Paragraph starting with METHOD /path",
+                  "Only uppercase HTTP verbs followed by a / path. Prose such as \"GET the file…\" is ignored."
+                ],
+                [
+                  "source_ref",
+                  "Link to a repository file (path#L10-L20) or @source:path#L10",
+                  "The file must exist in the repository; the URL is pinned to the build ref."
+                ],
+                [
+                  "image",
+                  "Image paragraph",
+                  "Only .png/.webp/.jpg/.jpeg/.gif/.svg on raw.githubusercontent.com or cdn.alrigroup.com."
+                ],
+                [
+                  "divider",
+                  "---",
+                  "Structural separator."
+                ]
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.2 Rejected by design"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "Raw HTML blocks (<div>, <script>, <iframe>) — dropped with a warning.",
+                "Inline HTML inside paragraphs — stripped.",
+                "data:, javascript:, file: and non-HTTPS image URLs.",
+                "Images from hosts outside the allowlist.",
+                "Unknown block types and unknown JSON properties."
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "4-metadata-resolution-rules",
+          "order": 5,
+          "title": "4. Metadata Resolution Rules",
+          "blocks": [
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.1 Ownership (mandatory)"
+            },
+            {
+              "type": "code",
+              "language": "markdown",
+              "code": "> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "Division must resolve to an entry of schema/divisions.json (case-insensitive, normalized to the canonical spelling).",
+                "License must be one of ARGNL, ARGLP, ARGLFU, ARGLR.",
+                "Missing header → E_OWNERSHIP_MISSING. Unknown division → E_DIVISION_UNKNOWN.",
+                "The header line is removed before Markdown parsing so it never becomes a callout."
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.2 Version precedence"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "--version flag (strict SemVer, a leading v is accepted)",
+                "package.json → version",
+                "*.arappmanifest → version",
+                "latest git tag",
+                "0.0.0"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.3 updated_at precedence"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "--updated-at",
+                "SOURCE_DATE_EPOCH",
+                "git log -1 --format=%cI",
+                "previous manifest value",
+                "current time"
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "CI therefore produces byte-identical manifests for the same commit."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.4 Executive summary precedence"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "> **Summary:** … in README.md",
+                "> **Summary:** … in DOCS.md or docs/*.md",
+                "README description (first prose paragraph)",
+                "Technical documentation for <title>."
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "5-source-selection",
+          "order": 6,
+          "title": "5. Source Selection",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Repository layout",
+                "Compiled sources"
+              ],
+              "rows": [
+                [
+                  "DOCS.md + docs/*.md",
+                  "both, in that order"
+                ],
+                [
+                  "DOCS.md only",
+                  "DOCS.md"
+                ],
+                [
+                  "docs/*.md only",
+                  "sorted docs/ files, each file → one chapter"
+                ],
+                [
+                  "Neither",
+                  "README.md becomes the only source"
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "docs/ files are ordered by leading numeric prefix (01-, 02-), then lexicographically. Nested folders become the chapter category."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "6-determinism-and-integrity",
+          "order": 7,
+          "title": "6. Determinism and Integrity",
+          "blocks": [
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "Key order is canonical and independent of input order.",
+                "Serialization is JSON.stringify(ordered, null, 2) + \"\\n\".",
+                "The CLI prints the resulting SHA-256; the portal recomputes it in the browser with crypto.subtle.digest and compares it against the worker index.",
+                "--check compares the committed file with a fresh compilation and exits 5 when stale."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Manifests are hard-capped at 5 MiB. Images are never embedded as Base64."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "7-cli-reference",
+          "order": 8,
+          "title": "7. CLI Reference",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "text",
+              "code": "opendocs-compiler compile [dir] [options]\nopendocs-compiler validate <file.arod>\nopendocs-compiler hash <file>\nopendocs-compiler init [dir]\nopendocs-compiler divisions"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Flag",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "--out <file>",
+                  "Manifest path (default alri-opendocs.arod)."
+                ],
+                [
+                  "--ref <ref>",
+                  "Ref baked into GitHub URLs (default $GITHUB_SHA, then branch)."
+                ],
+                [
+                  "--version <semver>",
+                  "Overrides detected version."
+                ],
+                [
+                  "--status <status>",
+                  "stable, beta, alpha, rc, deprecated."
+                ],
+                [
+                  "--updated-at <iso>",
+                  "Overrides updated_at."
+                ],
+                [
+                  "--repository <slug>",
+                  "Overrides the repository slug."
+                ],
+                [
+                  "--tags <a,b>",
+                  "Overrides tags."
+                ],
+                [
+                  "--summary <text>",
+                  "Overrides the executive summary."
+                ],
+                [
+                  "--check",
+                  "Fails when the committed manifest is stale."
+                ],
+                [
+                  "--json",
+                  "Machine-readable compile output."
+                ],
+                [
+                  "--quiet",
+                  "Suppresses warnings."
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Exit codes: 0 success, 2 usage, 3 compile error, 4 invalid manifest, 5 out of date."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "8-github-actions-integration",
+          "order": 9,
+          "title": "8. GitHub Actions Integration",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Consumer repositories add .github/workflows/opendocs.yml:"
+            },
+            {
+              "type": "code",
+              "language": "yaml",
+              "code": "name: OpenDocs Compiler\non:\n  push:\n    branches: [main]\n    paths: [\"README.md\", \"DOCS.md\", \"docs/**\", \"package.json\", \"*.arappmanifest\"]\npermissions:\n  contents: write\njobs:\n  compile:\n    uses: alrigroup/opendocs-compiler/.github/workflows/compile.yml@v1"
+            },
+            {
+              "type": "paragraph",
+              "text": "The reusable workflow checks out the caller repository, checks out the compiler into .opendocs-compiler, builds it, compiles the manifest and commits chore(docs): compile alri-opendocs.arod [skip ci] with the organization noreply identity."
+            },
+            {
+              "type": "paragraph",
+              "text": "Why the compiler repository must stay public (ARGLP): GitHub does not allow a reusable workflow stored in a private repository to be called from a public repository. Keeping opendocs-compiler public with ARGLP is what makes workflow_call possible."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "9-security-model",
+          "order": 10,
+          "title": "9. Security Model",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Control",
+                "Implementation"
+              ],
+              "rows": [
+                [
+                  "No raw HTML",
+                  "mdast HTML nodes are dropped; only typed blocks are emitted."
+                ],
+                [
+                  "URL allowlist",
+                  "Images limited to raw.githubusercontent.com / cdn.alrigroup.com, HTTPS only."
+                ],
+                [
+                  "Path traversal",
+                  "Every referenced path is resolved inside the repository root and rejected otherwise."
+                ],
+                [
+                  "Source refs validated",
+                  "source_ref targets must exist as files/directories in the repository."
+                ],
+                [
+                  "No secrets",
+                  "The compiler needs no token and runs with the default GITHUB_TOKEN."
+                ],
+                [
+                  "Deterministic diff",
+                  "Generated manifest is the only write; CI commits nothing else."
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Known limitation (schema 1.0.0): inline links in paragraphs are flattened to their label. A future schema 1.1.0 will introduce inline runs (text / code / link) so the portal can render links without accepting raw HTML. This is intentional: the current block model keeps the renderer trivially safe."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "10-testing-strategy",
+          "order": 11,
+          "title": "10. Testing Strategy",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Suite",
+                "Coverage"
+              ],
+              "rows": [
+                [
+                  "tests/metadata.test.ts",
+                  "Ownership parsing, normalization, fail-closed paths, version precedence."
+                ],
+                [
+                  "tests/markdown.test.ts",
+                  "Chapter/section mapping, blocks, callouts, images, source_ref, API endpoints, XSS and host-allowlist invariants."
+                ],
+                [
+                  "tests/schema.test.ts",
+                  "Strict validator plus AJV cross-check against the JSON Schema contract."
+                ],
+                [
+                  "tests/compile.test.ts",
+                  "End-to-end compilation, determinism, hash stability, pinned refs, failure paths."
+                ]
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "11-roadmap",
+          "order": 12,
+          "title": "11. Roadmap",
+          "blocks": [
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "schema 1.1.0: inline text runs (links, emphasis) with a strict discriminated union.",
+                "Incremental compilation cache keyed by file digest.",
+                "--watch mode for local authoring.",
+                "Manifest diff summary in pull requests (opendocs-compiler diff)."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
