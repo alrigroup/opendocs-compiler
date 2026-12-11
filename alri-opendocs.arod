@@ -8,7 +8,7 @@
     "version": "1.0.0",
     "license": "ARGLP",
     "status": "stable",
-    "updated_at": "2026-12-10T19:15:34.000Z",
+    "updated_at": "2026-12-11T01:01:47.000Z",
     "tags": [
       "opendocs",
       "documentation",
@@ -235,7 +235,7 @@
               "type": "source_ref",
               "label": "docs/arord-spec.md",
               "file": "docs/arord-spec.md",
-              "github_url": "https://github.com/alrigroup/opendocs-compiler/blob/main/docs/arord-spec.md"
+              "github_url": "https://github.com/alrigroup/opendocs-compiler/blob/626b6510e0c7b8f6e57a2d6c52d5b6ab36469b7c/docs/arord-spec.md"
             },
             {
               "type": "list",
@@ -955,8 +955,8 @@
     }
   ],
   "source": {
-    "docs_ref": "91146a08c95260ef9767b29ca4e4bd2924c1842b",
-    "docs_updated_at": "2026-12-10T19:15:34.000Z",
+    "docs_ref": "626b6510e0c7b8f6e57a2d6c52d5b6ab36469b7c",
+    "docs_updated_at": "2026-12-11T01:01:47.000Z",
     "ownership": {
       "path": "alri-responsibility.arord",
       "sha256": "789906cab8b2c1238164c4cae4e9d1782213513d9d55a1f15b05ac7f5f401db4"
