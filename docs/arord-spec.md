@@ -102,7 +102,7 @@ team: core-infrastructure
 team-name: Core Infrastructure
 lead: @alexsanderalri
 maintainers: @alexsanderalri
-security: security@alrigroup.com
+security: contact@alrigroup.com
 status: stable
 since: 2026-12-10
 ```

@@ -21,7 +21,7 @@ team-name: Core Infrastructure
 lead: @alexsander
 maintainers: @alexsander, @ops
 reviewers: @reviewer
-security: security@alrigroup.com
+security: contact@alrigroup.com
 status: stable
 since: 2026-12-10
 `;
@@ -45,7 +45,7 @@ describe('parseArord', () => {
       lead: 'alexsander',
       maintainers: ['alexsander', 'ops'],
       reviewers: ['reviewer'],
-      security: 'security@alrigroup.com',
+      security: 'contact@alrigroup.com',
       status: 'stable',
       since: '2026-12-10',
     });
@@ -170,7 +170,7 @@ describe('parseArord', () => {
 
   it('rejects an invalid security contact and date', () => {
     expect(() =>
-      parseArord(VALID.replace('security: security@alrigroup.com', 'security: not-an-email')),
+      parseArord(VALID.replace('security: contact@alrigroup.com', 'security: not-an-email')),
     ).toThrowError(/valid e-mail/);
     expect(() => parseArord(VALID.replace('since: 2026-12-10', 'since: December'))).toThrowError(
       /calendar date/,

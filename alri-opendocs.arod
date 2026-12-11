@@ -832,7 +832,7 @@
             {
               "type": "code",
               "language": "text",
-              "code": "ALRI-OPEN-RESPONSIBILITY 1\n\n# Canonical ownership record for this repository.\n# The README.md header and CODEOWNERS are generated from this file.\n\nrepository: opendocs.web\ncompany: ALRI Group\ndivision: ALRI Development\nlicense: ARGLR\n\nteam: core-infrastructure\nteam-name: Core Infrastructure\nlead: @alexsanderalri\nmaintainers: @alexsanderalri\nsecurity: security@alrigroup.com\nstatus: stable\nsince: 2026-12-10"
+              "code": "ALRI-OPEN-RESPONSIBILITY 1\n\n# Canonical ownership record for this repository.\n# The README.md header and CODEOWNERS are generated from this file.\n\nrepository: opendocs.web\ncompany: ALRI Group\ndivision: ALRI Development\nlicense: ARGLR\n\nteam: core-infrastructure\nteam-name: Core Infrastructure\nlead: @alexsanderalri\nmaintainers: @alexsanderalri\nsecurity: contact@alrigroup.com\nstatus: stable\nsince: 2026-12-10"
             },
             {
               "type": "paragraph",

@@ -13,6 +13,6 @@ team-name: Core Infrastructure
 lead: @alri-lead
 maintainers: @alri-lead, @alri-maintainer
 reviewers: @alri-reviewer
-security: security@alrigroup.com
+security: contact@alrigroup.com
 status: stable
 since: 2026-01-15

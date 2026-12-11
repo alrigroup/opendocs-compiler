@@ -98,7 +98,7 @@ team: core-infrastructure
 team-name: Core Infrastructure
 lead: @alexsanderalri
 maintainers: @alexsanderalri
-security: security@alrigroup.com
+security: contact@alrigroup.com
 ```
 
 The header in `README.md` and `CODEOWNERS` are **generated** from it:
